@@ -1,0 +1,33 @@
+/.github
+!/.github/workflows/
+!/.github/workflows/**
+node_modules
+backend/.next
+
+# Build artifacts
+*.tsbuildinfo
+backend/tsconfig.tsbuildinfo
+
+# Runtime uploads (BRAdmin import files)
+backend/imports/
+
+# Bundled local Node runtime
+backend/.local-node/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+# Keep .env.example files as templates
+!.env.example
+
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
+
+# Logs and coverage
+npm-debug.log
+coverage/
+# Documentation
+HANDOFF.md
