@@ -1,5 +1,5 @@
 import { db } from '@/lib/db';
-import { handle, ok, err, writeAudit } from '@/lib/apiResponse';
+import { handle, ok, err, requireIntParam, writeAudit } from '@/lib/apiResponse';
 import { requireApiAuth, requireApiPermission } from '@/lib/apiAuth';
 import { updateRepairDetailsSchema } from '@/lib/schemas';
 
@@ -17,10 +17,10 @@ const INCLUDE_FULL = {
 // GET /api/maintenance/[id]
 export const GET = handle(async (req: Request, ctx: Ctx | undefined) => {
   await requireApiAuth(req);
-  const { id } = await (ctx?.params ?? Promise.resolve({ id: '' }));
+  const id = await requireIntParam(ctx);
 
   const m = await db.maintenanceLog.findUnique({
-    where: { id: Number(id) },
+    where: { id: id },
     include: INCLUDE_FULL,
   });
   if (!m) return err('Not found', 404);
@@ -30,9 +30,9 @@ export const GET = handle(async (req: Request, ctx: Ctx | undefined) => {
 // PUT /api/maintenance/[id]/details — edit repair details
 export const PUT = handle(async (req: Request, ctx: Ctx | undefined) => {
   const { user } = await requireApiPermission('maintenance:edit', req);
-  const { id } = await (ctx?.params ?? Promise.resolve({ id: '' }));
+  const id = await requireIntParam(ctx);
 
-  const existing = await db.maintenanceLog.findUnique({ where: { id: Number(id) } });
+  const existing = await db.maintenanceLog.findUnique({ where: { id: id } });
   if (!existing) return err('Not found', 404);
 
   if (user.role !== 'ADMIN' && Number(existing.technicianId) !== Number(user.id)) {
@@ -61,12 +61,12 @@ export const PUT = handle(async (req: Request, ctx: Ctx | undefined) => {
   if (data.partReplacedAt) data.partReplacedAt = new Date(data.partReplacedAt);
 
   const updated = await db.maintenanceLog.update({
-    where: { id: Number(id) }, data, include: INCLUDE_FULL,
+    where: { id: id }, data, include: INCLUDE_FULL,
   });
 
   await writeAudit({
     userId: Number(user.id), action: 'maintenance.edit_details',
-    targetType: 'MaintenanceLog', targetId: Number(id),
+    targetType: 'MaintenanceLog', targetId: id,
     before, after: updated,
     ip: req.headers.get('x-forwarded-for'),
     userAgent: req.headers.get('user-agent'),

@@ -1,5 +1,5 @@
 import { db } from '@/lib/db';
-import { handle, ok, err, writeAudit } from '@/lib/apiResponse';
+import { handle, ok, err, requireIntParam, writeAudit } from '@/lib/apiResponse';
 import { requireApiAdmin } from '@/lib/apiAuth';
 import { reviewMaintenanceSchema } from '@/lib/schemas';
 
@@ -17,11 +17,11 @@ const INCLUDE_FULL = {
 // POST /api/maintenance/[id]/review
 export const POST = handle(async (req: Request, ctx: Ctx | undefined) => {
   const { user } = await requireApiAdmin(req);
-  const { id } = await (ctx?.params ?? Promise.resolve({ id: '' }));
+  const id = await requireIntParam(ctx);
 
   const body = reviewMaintenanceSchema.parse(await req.json());
 
-  const existing = await db.maintenanceLog.findUnique({ where: { id: Number(id) } });
+  const existing = await db.maintenanceLog.findUnique({ where: { id: id } });
   if (!existing) return err('Not found', 404);
   if (existing.status !== 'COMPLETED') return err('งานนี้ยังไม่ถูกปิดโดยช่าง', 409);
 
@@ -52,12 +52,12 @@ export const POST = handle(async (req: Request, ctx: Ctx | undefined) => {
       };
 
   const updated = await db.maintenanceLog.update({
-    where: { id: Number(id) }, data, include: INCLUDE_FULL,
+    where: { id: id }, data, include: INCLUDE_FULL,
   });
 
   await writeAudit({
     userId: Number(user.id), action: 'maintenance.review',
-    targetType: 'MaintenanceLog', targetId: Number(id), after: updated,
+    targetType: 'MaintenanceLog', targetId: id, after: updated,
     ip: req.headers.get('x-forwarded-for'),
     userAgent: req.headers.get('user-agent'),
   });

@@ -37,11 +37,39 @@ export function handle(fn: RouteHandler): RouteHandler {
       // `await req.json()` on a malformed body throws SyntaxError → treat as bad input.
       if (e instanceof SyntaxError) return err('Invalid JSON body', 400);
       if (e?.code === 'P2002') return err('Already exists', 409);
+      if (e?.code === 'P2003') return err('Related record not found', 400);
       if (e?.code === 'P2025') return err('Not found', 404);
       console.error('[API Error]', e);
       return err(e?.message || 'Internal server error', 500);
     }
   };
+}
+
+/**
+ * Read a positive-integer route param (default `id`).
+ * Throws 404 when the value is missing / non-numeric so a bad URL never
+ * reaches Prisma as `NaN` (which would surface as a 500).
+ */
+export async function requireIntParam(
+  ctx: RouteContext | undefined,
+  name = 'id',
+): Promise<number> {
+  const params = await (ctx?.params ?? Promise.resolve({} as Record<string, string>));
+  const value = Number(params[name]);
+  if (!Number.isInteger(value) || value <= 0) throw new ApiError(404, 'Not found');
+  return value;
+}
+
+/**
+ * Parse `page` / `limit` query params safely.
+ * Defaults page=1, limit=25; limit is clamped to 1..100.
+ */
+export function parsePagination(sp: URLSearchParams): { page: number; limit: number; skip: number } {
+  const rawPage  = Number(sp.get('page'));
+  const rawLimit = Number(sp.get('limit'));
+  const page  = Number.isInteger(rawPage)  && rawPage  >= 1 ? rawPage : 1;
+  const limit = Number.isInteger(rawLimit) && rawLimit >= 1 ? Math.min(100, rawLimit) : 25;
+  return { page, limit, skip: (page - 1) * limit };
 }
 
 /** Write an AuditLog row — fire-and-forget, never throws */

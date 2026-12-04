@@ -1,19 +1,18 @@
 import { db } from '@/lib/db';
-import { handle, ok, err, writeAudit } from '@/lib/apiResponse';
+import { handle, ok, err, requireIntParam, writeAudit } from '@/lib/apiResponse';
 import { requireApiAdmin } from '@/lib/apiAuth';
 import { grantPermissionSchema } from '@/lib/schemas';
+import { GRANTABLE_PERMISSIONS } from '@/lib/rbac';
 
 type Ctx = { params?: Promise<Record<string, string>> };
-
-const GRANTABLE_PERMISSIONS = ['asset:edit', 'location:manage'];
 
 // GET /api/users/[id]/permissions
 export const GET = handle(async (req: Request, ctx: Ctx | undefined) => {
   await requireApiAdmin(req);
-  const { id } = await (ctx?.params ?? Promise.resolve({ id: '' }));
+  const id = await requireIntParam(ctx);
 
   const perms = await db.userPermission.findMany({
-    where:   { userId: Number(id) },
+    where:   { userId: id },
     select:  { permission: true, grantedAt: true },
     orderBy: { grantedAt: 'asc' },
   });
@@ -24,7 +23,7 @@ export const GET = handle(async (req: Request, ctx: Ctx | undefined) => {
 // POST /api/users/[id]/permissions — grant
 export const POST = handle(async (req: Request, ctx: Ctx | undefined) => {
   const { user: admin } = await requireApiAdmin(req);
-  const { id } = await (ctx?.params ?? Promise.resolve({ id: '' }));
+  const id = await requireIntParam(ctx);
 
   const body = grantPermissionSchema.parse(await req.json());
 
@@ -32,19 +31,19 @@ export const POST = handle(async (req: Request, ctx: Ctx | undefined) => {
     return err(`permission must be one of: ${GRANTABLE_PERMISSIONS.join(', ')}`, 400);
   }
 
-  const target = await db.user.findUnique({ where: { id: Number(id) } });
+  const target = await db.user.findUnique({ where: { id } });
   if (!target) return err('User not found', 404);
   if (target.role !== 'TECHNICIAN') {
     return err('Permissions can only be granted to TECHNICIAN users', 400);
   }
 
   const perm = await db.userPermission.create({
-    data: { userId: Number(id), permission: body.permission, grantedBy: Number(admin.id) },
+    data: { userId: id, permission: body.permission, grantedBy: Number(admin.id) },
   });
 
   await writeAudit({
     userId: Number(admin.id), action: 'user.permission_grant',
-    targetType: 'User', targetId: Number(id),
+    targetType: 'User', targetId: id,
     after: { permission: perm.permission },
     ip: req.headers.get('x-forwarded-for'),
     userAgent: req.headers.get('user-agent'),

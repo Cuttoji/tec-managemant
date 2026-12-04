@@ -1,5 +1,5 @@
 import { db } from '@/lib/db';
-import { handle, ok, writeAudit } from '@/lib/apiResponse';
+import { handle, ok, parsePagination, writeAudit } from '@/lib/apiResponse';
 import { requireApiAuth, requireApiAdmin } from '@/lib/apiAuth';
 import { createAssetSchema } from '@/lib/schemas';
 
@@ -12,10 +12,8 @@ const ASSET_FIELDS = [
 export const GET = handle(async (req: Request) => {
   await requireApiAuth(req);
 
-  const sp    = new URL(req.url).searchParams;
-  const page  = Math.max(1, Number(sp.get('page')  ?? 1));
-  const limit = Math.min(100, Number(sp.get('limit') ?? 25));
-  const skip  = (page - 1) * limit;
+  const sp = new URL(req.url).searchParams;
+  const { page, limit, skip } = parsePagination(sp);
 
   const where: any = {};
   const q = sp.get('q');

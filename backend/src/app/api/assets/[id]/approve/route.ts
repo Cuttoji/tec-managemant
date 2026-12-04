@@ -1,5 +1,5 @@
 import { db } from '@/lib/db';
-import { handle, ok, err, writeAudit } from '@/lib/apiResponse';
+import { handle, ok, err, requireIntParam, writeAudit } from '@/lib/apiResponse';
 import { requireApiPermission } from '@/lib/apiAuth';
 
 type Ctx = { params?: Promise<Record<string, string>> };
@@ -7,13 +7,13 @@ type Ctx = { params?: Promise<Record<string, string>> };
 // POST /api/assets/[id]/approve
 export const POST = handle(async (req: Request, ctx: Ctx | undefined) => {
   const { user } = await requireApiPermission('asset:approve', req);
-  const { id } = await (ctx?.params ?? Promise.resolve({ id: '' }));
+  const id = await requireIntParam(ctx);
 
-  const existing = await db.asset.findUnique({ where: { id: Number(id) } });
+  const existing = await db.asset.findUnique({ where: { id: id } });
   if (!existing) return err('Asset not found', 404);
 
   const asset = await db.asset.update({
-    where: { id: Number(id) },
+    where: { id: id },
     data: {
       needsReview: false,
       isActive:    true,

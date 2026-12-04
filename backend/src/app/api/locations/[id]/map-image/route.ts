@@ -2,7 +2,7 @@ import { writeFile, unlink, mkdir } from 'fs/promises';
 import { existsSync } from 'fs';
 import path from 'path';
 import { db } from '@/lib/db';
-import { handle, ok, err, writeAudit } from '@/lib/apiResponse';
+import { handle, ok, err, requireIntParam, writeAudit } from '@/lib/apiResponse';
 import { requireApiPermission } from '@/lib/apiAuth';
 
 type Ctx = { params?: Promise<Record<string, string>> };
@@ -16,7 +16,7 @@ async function ensureDir() {
 // POST /api/locations/[id]/map-image
 export const POST = handle(async (req: Request, ctx: Ctx | undefined) => {
   const { user } = await requireApiPermission('location:manage', req);
-  const { id } = await (ctx?.params ?? Promise.resolve({ id: '' }));
+  const id = await requireIntParam(ctx);
 
   const body = await req.json();
   const { imageData } = body;
@@ -41,7 +41,7 @@ export const POST = handle(async (req: Request, ctx: Ctx | undefined) => {
   await ensureDir();
 
   const existing = await db.location.findUnique({
-    where: { id: Number(id) }, select: { mapImageUrl: true },
+    where: { id: id }, select: { mapImageUrl: true },
   });
   if (!existing) return err('Location not found', 404);
 
@@ -58,13 +58,13 @@ export const POST = handle(async (req: Request, ctx: Ctx | undefined) => {
 
   const mapImageUrl = `/uploads/maps/${filename}`;
   const loc = await db.location.update({
-    where: { id: Number(id) },
+    where: { id: id },
     data:  { mapImageUrl },
   });
 
   await writeAudit({
     userId: Number(user.id), action: 'location.map_upload',
-    targetType: 'Location', targetId: Number(id),
+    targetType: 'Location', targetId: id,
     ip: req.headers.get('x-forwarded-for'),
     userAgent: req.headers.get('user-agent'),
   });
@@ -75,10 +75,10 @@ export const POST = handle(async (req: Request, ctx: Ctx | undefined) => {
 // DELETE /api/locations/[id]/map-image
 export const DELETE = handle(async (req: Request, ctx: Ctx | undefined) => {
   const { user } = await requireApiPermission('location:manage', req);
-  const { id } = await (ctx?.params ?? Promise.resolve({ id: '' }));
+  const id = await requireIntParam(ctx);
 
   const loc = await db.location.findUnique({
-    where: { id: Number(id) }, select: { mapImageUrl: true },
+    where: { id: id }, select: { mapImageUrl: true },
   });
   if (!loc) return err('Location not found', 404);
 
@@ -88,13 +88,13 @@ export const DELETE = handle(async (req: Request, ctx: Ctx | undefined) => {
   }
 
   const updated = await db.location.update({
-    where: { id: Number(id) },
+    where: { id: id },
     data:  { mapImageUrl: null },
   });
 
   await writeAudit({
     userId: Number(user.id), action: 'location.map_delete',
-    targetType: 'Location', targetId: Number(id),
+    targetType: 'Location', targetId: id,
     ip: req.headers.get('x-forwarded-for'),
     userAgent: req.headers.get('user-agent'),
   });

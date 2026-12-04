@@ -1,5 +1,5 @@
 import { db } from '@/lib/db';
-import { handle, ok, err, writeAudit } from '@/lib/apiResponse';
+import { handle, ok, err, requireIntParam, writeAudit } from '@/lib/apiResponse';
 import { requireApiPermission } from '@/lib/apiAuth';
 
 type Ctx = { params?: Promise<Record<string, string>> };
@@ -16,10 +16,10 @@ const INCLUDE_FULL = {
 // POST /api/maintenance/[id]/claim
 export const POST = handle(async (req: Request, ctx: Ctx | undefined) => {
   const { user } = await requireApiPermission('maintenance:claim', req);
-  const { id } = await (ctx?.params ?? Promise.resolve({ id: '' }));
+  const id = await requireIntParam(ctx);
 
   const result = await db.maintenanceLog.updateMany({
-    where: { id: Number(id), technicianId: null, status: 'OPEN' },
+    where: { id: id, technicianId: null, status: 'OPEN' },
     data:  { technicianId: Number(user.id), status: 'IN_PROGRESS', claimedAt: new Date() },
   });
 
@@ -28,12 +28,12 @@ export const POST = handle(async (req: Request, ctx: Ctx | undefined) => {
   }
 
   const updated = await db.maintenanceLog.findUnique({
-    where: { id: Number(id) }, include: INCLUDE_FULL,
+    where: { id: id }, include: INCLUDE_FULL,
   });
 
   await writeAudit({
     userId: Number(user.id), action: 'maintenance.claim',
-    targetType: 'MaintenanceLog', targetId: Number(id), after: updated,
+    targetType: 'MaintenanceLog', targetId: id, after: updated,
     ip: req.headers.get('x-forwarded-for'),
     userAgent: req.headers.get('user-agent'),
   });

@@ -71,7 +71,7 @@ flowchart LR
 | ไฟล์ / โฟลเดอร์ | เจ้าของ agent | หมายเหตุ |
 | --- | --- | --- |
 | `backend/src/lib/auth.ts`, `backend/src/proxy.ts`, `backend/src/app/api/auth/**`, `backend/src/lib/apiAuth.ts`, `backend/src/lib/apiToken.ts`, `backend/src/app/api/tokens/**` | **Backend-Auth** | auth + session + proxy + register + API token (machine-to-machine) |
-| `backend/src/app/api/{assets,maintenance,locations,users,import}/**`, `backend/src/lib/{schemas,rbac,apiResponse,errors,audit,bradminParser,bradminCsvParser,cache}.ts` | **Backend-Core** | ตรรกะธุรกิจ + validation + RBAC |
+| `backend/src/app/api/{assets,maintenance,locations,users,import}/**`, `backend/src/lib/{schemas,rbac,apiResponse,audit,bradminParser,bradminCsvParser}.ts` | **Backend-Core** | ตรรกะธุรกิจ + validation + RBAC |
 | `backend/prisma/**`, `backend/src/lib/db.ts` | **Backend-Data** | schema, migration, seed, Prisma client, env |
 | `backend/tests/**`, `backend/vitest.config.mts` | **QA Reviewer** | test harness + test ของ API |
 | ~~`backend/src/features/**`~~ | **ลบแล้ว (2026-12-02)** | ตรวจแล้วว่าเป็น **dead code** — ลบทั้งโฟลเดอร์ ดู §12.1 |
@@ -116,6 +116,7 @@ Response ผิดพลาด: `{ "error": string }` หรือ `{ "error": "
 | ไม่ได้ล็อกอิน (`ApiError 401`) | 401 | `{error:"Unauthorized"}` |
 | สิทธิ์ไม่พอ (`ApiError 403`) | 403 | `{error:"Forbidden"}` / `{error:"Permission denied: <perm>"}` |
 | unique ซ้ำ (P2002) | 409 | `{error:"Already exists"}` |
+| FK อ้างอิงไม่มีจริง (P2003) | 400 | `{error:"Related record not found"}` |
 | ไม่พบ (P2025) | 404 | `{error:"Not found"}` |
 | อื่น ๆ | 500 | `{error:"Internal server error"}` |
 
@@ -216,7 +217,7 @@ Response ผิดพลาด: `{ "error": string }` หรือ `{ "error": "
 | --- | --- | --- |
 | Type-check | `cd backend && npm run type-check` | ✅ exit 0 |
 | Build | `cd backend && npm run build` | ✅ compiled successfully (30 API routes) |
-| API tests | `cd backend && npm test` | ✅ 39/39 ผ่าน (6 ไฟล์) |
+| API tests | `cd backend && npm test` | ✅ 56/56 ผ่าน (7 ไฟล์) |
 | Prisma validate | `cd backend && npx prisma validate` | ✅ exit 0 |
 | DB + migration | `prisma migrate status` / `resolve --applied` | ✅ schema up to date (baseline + `20261203000000_add_api_token`) |
 | Seed | `npm run seed` | ✅ ผ่าน; ยืนยัน idempotent (รันซ้ำข้ามการสร้าง ticket) |
@@ -230,7 +231,7 @@ Response ผิดพลาด: `{ "error": string }` หรือ `{ "error": "
 
 - [x] `npm run type-check` ผ่าน
 - [x] `npm run build` ผ่าน
-- [x] test ที่เพิ่มในรอบนี้ ผ่านทั้งหมด (39/39)
+- [x] test ที่เพิ่มในรอบนี้ ผ่านทั้งหมด (56/56)
 - [x] ทุก endpoint ตอบ status/body ตรง §6.1–6.2
 - [x] permission ตรง §7 (ไม่มี endpoint เปลี่ยนข้อมูลที่เหลือแค่ "auth เท่านั้น")
 - [x] ไม่มี secret/token ในโค้ดหรือไฟล์ track — ✅ ตรวจแล้ว (2026-12-04): track เฉพาะ `backend/.env.example` (ค่า placeholder); ไม่มี `.env` หรือ secret จริงในไฟล์ที่ track
@@ -289,4 +290,4 @@ Response ผิดพลาด: `{ "error": string }` หรือ `{ "error": "
   - workspace root: `package.json` → `workspaces: ["backend"]`, scripts `--workspace=backend`
   - `.gitignore`, CI (`working-directory: backend`), `backend/start-dev.ps1`, `backend/package.json` (`name: techmanage-backend`) อัปเดตแล้ว
   - งานเฟสถัดไป (frontend) ให้สร้างโฟลเดอร์ `frontend/` ใหม่ที่ root แล้วเพิ่มใน `workspaces`
-- ตรวจหลังเปลี่ยน: type-check ✅ · test 39/39 ✅ · build ✅ (30 routes)
+- ตรวจหลังเปลี่ยน: type-check ✅ · test 56/56 ✅ · build ✅ (30 routes)

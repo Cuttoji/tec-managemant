@@ -23,6 +23,16 @@
 - **เหตุผล**: เอกสารเดิมเน้น "backend/API" จนอ่านแล้วเข้าใจได้ว่าปลายทางเป็นแค่ API ทั้งที่แผนจริงคือเว็บแอปเต็มรูปแบบ
 - **ผลกระทบ**: ปรับถ้อยคำใน SPEC.md (§1/§2/§13), HANDOFF.md (§1.1), README.md, AGENTS.md และ DECISIONS.md ให้ตรงกัน
 
+## 2026-12-04 — เสริมความถูกต้องของ backend (pagination / id / FK / permission)
+- **เลือก**:
+  1) เพิ่ม helper กลาง `requireIntParam()` + `parsePagination()` ใน `lib/apiResponse.ts` แล้วใช้ใน route `[id]` ทั้งหมด (~17 ไฟล์) และ route list (assets / maintenance / import logs)
+  2) map Prisma `P2003` (FK violation) → 400 `{error:"Related record not found"}` ใน `handle()`
+  3) จำกัด `grantPermissionSchema.permission` เป็น `z.enum(GRANTABLE_PERMISSIONS)` โดยย้ายชุดที่ให้สิทธิ์ได้มาเป็นค่ากลางใน `lib/rbac.ts`
+  4) ลบ dead code: `lib/errors.ts`, `lib/cache.ts` และ export ที่ไม่มีใครใช้ใน `lib/rbac.ts` (`roleHas`/`can`/`assertPermission`/`assertAdmin`)
+- **เหตุผล**: `?page=abc` / `?limit=-5` เดิมได้ `NaN` → query พังเป็น 500; `Number(id)` กับ id ที่ไม่ใช่ตัวเลขทำให้ Prisma โยน error (500) แทนที่จะเป็น 404 (บาง route กลายเป็น 409 หลอก); `P2003` เดิมหลุดเป็น 500; `grantPermissionSchema` เดิมรับ permission อะไรก็ได้
+- **ผลกระทบ**: เพิ่ม `tests/routes.test.ts` (route-level, mock `@/lib/db` + `@/lib/auth`) และ unit test ของ helper ใหม่ → test รวม **56/56**; type-check ✅ · lint ✅ · build ✅ (30 routes); ไม่เปลี่ยนสัญญา response ที่ผ่านอยู่ (เพิ่มเฉพาะกรณี P2003 → 400)
+- **อัปเดตแทน**: SPEC §6.1 (เพิ่มแถว P2003) และ §4.2 (ตัด `errors.ts`/`cache.ts` ออกจากรายการไฟล์)
+
 ## 2026-12-02 — ฐานข้อมูลคือ MySQL (แก้เอกสารเดิมที่ผิด)
 - **เลือก**: MySQL, Prisma `provider = "mysql"`, พอร์ต dev `3307`
 - **เหตุผล**: ตรงกับ `prisma/schema.prisma` และ README ปัจจุบัน (ยืนยันด้วยการรันจริง)
@@ -40,7 +50,7 @@
 ## 2026-12-02 — เลือก test runner = Vitest (✅ ยืนยันและติดตั้งแล้ว)
 - **เลือก**: Vitest (สำหรับ test ของ API)
 - **เหตุผล**: `backend/` ไม่มี test infra เดิม; Express/Jest ไม่อยู่ใน repo แล้ว; Vitest รองรับ TS + path alias `@/` ได้ทันที
-- **ผลกระทบ**: ติดตั้ง `vitest` เป็น devDependency, เพิ่ม script `npm test` (= `vitest run`) และ `vitest.config.mts`; test ตอนนั้น 22/22 ผ่าน (**ปัจจุบัน 39/39**)
+- **ผลกระทบ**: ติดตั้ง `vitest` เป็น devDependency, เพิ่ม script `npm test` (= `vitest run`) และ `vitest.config.mts`; test ตอนนั้น 22/22 ผ่าน (**ปัจจุบัน 56/56**)
 
 ## 2026-12-02 — `register` บังคับเป็น TECHNICIAN เสมอ
 - **เลือก**: ตัดฟิลด์ `role` ออกจาก `registerSchema`; endpoint บังคับ `role: 'TECHNICIAN'` ทุกครั้ง

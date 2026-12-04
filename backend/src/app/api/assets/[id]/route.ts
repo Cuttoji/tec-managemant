@@ -1,5 +1,5 @@
 import { db } from '@/lib/db';
-import { handle, ok, err, writeAudit } from '@/lib/apiResponse';
+import { handle, ok, err, requireIntParam, writeAudit } from '@/lib/apiResponse';
 import { requireApiAuth, requireApiAdmin, requireApiPermission } from '@/lib/apiAuth';
 import { updateAssetSchema } from '@/lib/schemas';
 
@@ -13,10 +13,10 @@ const ASSET_FIELDS = [
 // GET /api/assets/[id]
 export const GET = handle(async (req: Request, ctx: Ctx | undefined) => {
   await requireApiAuth(req);
-  const { id } = await (ctx?.params ?? Promise.resolve({ id: '' }));
+  const id = await requireIntParam(ctx);
 
   const asset = await db.asset.findUnique({
-    where: { id: Number(id) },
+    where: { id: id },
     include: {
       location:    true,
       pageCounters: { orderBy: { recordedAt: 'desc' }, take: 5 },
@@ -29,10 +29,10 @@ export const GET = handle(async (req: Request, ctx: Ctx | undefined) => {
 // PUT /api/assets/[id]
 export const PUT = handle(async (req: Request, ctx: Ctx | undefined) => {
   const { user } = await requireApiPermission('asset:edit', req);
-  const { id } = await (ctx?.params ?? Promise.resolve({ id: '' }));
+  const id = await requireIntParam(ctx);
 
   const body = updateAssetSchema.parse(await req.json());
-  const before = await db.asset.findUnique({ where: { id: Number(id) } });
+  const before = await db.asset.findUnique({ where: { id: id } });
 
   const data: any = {};
   for (const f of ASSET_FIELDS) {
@@ -44,7 +44,7 @@ export const PUT = handle(async (req: Request, ctx: Ctx | undefined) => {
   if (data.purchaseDate !== undefined) data.purchaseDate = data.purchaseDate ? new Date(data.purchaseDate) : null;
 
   const asset = await db.asset.update({
-    where: { id: Number(id) },
+    where: { id: id },
     data,
     include: { location: true },
   });

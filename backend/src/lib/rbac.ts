@@ -33,42 +33,12 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
   ],
 };
 
+// Permissions an ADMIN may grant to a TECHNICIAN on top of the role defaults.
+export const GRANTABLE_PERMISSIONS = ['asset:edit', 'location:manage'] as const;
+
 // ─── Checks ───────────────────────────────────────────────────────────────────
 
 /** Base permissions granted by a role (empty array for unknown roles). */
 export function permissionsForRole(role: string): Permission[] {
   return ROLE_PERMISSIONS[role] ?? [];
-}
-
-/** Check if a role has a base permission */
-export function roleHas(role: string, permission: Permission): boolean {
-  return ROLE_PERMISSIONS[role]?.includes(permission) ?? false;
-}
-
-/**
- * Check if a user (role + granted extra permissions) has a permission.
- * Use this in Server Actions and components.
- */
-export function can(
-  role: string,
-  extraPermissions: string[],
-  permission: Permission
-): boolean {
-  return roleHas(role, permission) || extraPermissions.includes(permission);
-}
-
-/** Throw FORBIDDEN if user doesn't have permission */
-export function assertPermission(
-  role: string,
-  extraPermissions: string[],
-  permission: Permission
-): void {
-  if (!can(role, extraPermissions, permission)) {
-    throw new Error('FORBIDDEN');
-  }
-}
-
-/** Throw FORBIDDEN if user is not admin */
-export function assertAdmin(role: string): void {
-  if (role !== 'ADMIN') throw new Error('FORBIDDEN');
 }

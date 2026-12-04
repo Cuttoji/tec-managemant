@@ -3,6 +3,7 @@
  * (ported from express-app/src/schemas/index.js)
  */
 import { z } from 'zod';
+import { GRANTABLE_PERMISSIONS } from './rbac';
 
 // ─── Auth ─────────────────────────────────────────────────────────────────────
 export const loginSchema = z.object({
@@ -97,7 +98,7 @@ export const updateUserSchema = z.object({
 });
 
 export const grantPermissionSchema = z.object({
-  permission: z.string().min(1).max(100),
+  permission: z.enum(GRANTABLE_PERMISSIONS),
 });
 
 // ─── API tokens (machine-to-machine) ──────────────────────────────────────────
