@@ -5,7 +5,7 @@
 > เอกสารที่เกี่ยวข้อง: **SPEC.md** (root), **DECISIONS.md** (backend/), **HANDOFF.md** (root)
 
 ## ขอบเขตโปรเจกต์
-- Tec Manage กำลังอยู่ **เฟสพัฒนา backend** (Next.js Route Handlers) — รอบนี้ยังไม่มี UI
+- Tec Manage มี**เป้าหมายเป็นเว็บแอป full-stack web** (Next.js) — ให้พนักงาน (ADMIN/ช่าง) ใช้ผ่าน UI และเปิด API ให้ระบบภายนอกเชื่อมได้; **ปัจจุบันอยู่เฟสพัฒนา backend** (Next.js Route Handlers) รอบนี้ยังไม่มี UI
 - โค้ด backend อยู่ใต้ `backend/` (เปลี่ยนชื่อจาก `frontend/` เมื่อ 2026-12-03)
 - **frontend/UI จะทำในเฟสถัดไป** (สร้างโฟลเดอร์ `frontend/` แยกที่ root ของ repo นี้) — ไม่ใช่ข้อห้ามสร้าง UI ถาวร; งานรอบนี้โฟกัสเฉพาะ backend
 - รายละเอียดงานและสัญญา: อ่านจาก **SPEC.md** เท่านั้น

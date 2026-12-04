@@ -1,6 +1,6 @@
 # Tec Manage
 
-Backend API for asset management and maintenance tracking, built with Next.js (App Router) Route Handlers and Prisma on MySQL. This repository is currently in the **backend development phase** — the REST API lives under `backend/src/app/api`. A frontend/UI will be added in a later phase (in a separate `frontend/` workspace within this repo); this is not an API-only project.
+Tec Manage is a **full-stack web application** (Next.js) for asset management and maintenance tracking. This repository is currently in the **backend development phase** — the REST API lives under `backend/src/app/api` and is built with Next.js (App Router) Route Handlers and Prisma on MySQL. The frontend/UI will be added in a later phase (in a `frontend/` workspace within this repo); this is not an API-only project.
 
 ## Overview
 

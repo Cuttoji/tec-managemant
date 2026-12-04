@@ -1,26 +1,33 @@
-# SPEC.md — Tec Manage (เฟส backend / API)
+# SPEC.md — Tec Manage (Full-stack Web · เฟส backend)
 
 > เอกสารนี้เป็นสัญญากลางของโปรเจกต์ เจ้าของไฟล์: **Planner**
-> อัปเดตล่าสุด: 2026-12-03
+> อัปเดตล่าสุด: 2026-12-04
 > เอกสารที่เกี่ยวข้อง: [DECISIONS.md](backend/DECISIONS.md), [AGENTS.md](backend/AGENTS.md), [HANDOFF.md](HANDOFF.md)
 > หมายเหตุความถูกต้อง: เนื้อหาในไฟล์นี้สรุปจาก **โค้ดจริงใน repo ณ วันที่อัปเดต** เท่านั้น จุดที่ยังไม่ได้ตรวจจะระบุว่า "ต้องยืนยันในรอบ 1" ไม่เดา
 >
-> **สถานะโปรเจกต์**: นี่คือโปรเจกต์ **Tec Manage** ที่กำลังอยู่ **เฟสพัฒนา backend** — รอบนี้ยังไม่ทำ UI แต่ **จะทำ frontend/UI ต่อใน repo นี้ (โฟลเดอร์แยก) ในเฟสถัดไป** จึงไม่ใช่โปรเจกต์ "API-only" ถาวร และไม่ใช่ข้อห้ามสร้าง UI
+> **สถานะโปรเจกต์**: **Tec Manage** เป็นโปรเจกต์ **full-stack web** (Next.js) สำหรับบริหารจัดการครุภัณฑ์/งานซ่อม — เป้าหมายปลายทางคือ **เว็บแอป** ให้พนักงาน (admin/ช่าง) ใช้งานผ่าน UI และเปิดให้ระบบภายนอกเชื่อมผ่าน API ได้ ปัจจุบันอยู่ **เฟสพัฒนา backend** (API + auth + DB); **frontend/UI จะทำต่อใน repo นี้ (โฟลเดอร์ `frontend/`) ในเฟสถัดไป** จึงไม่ใช่โปรเจกต์ "API-only" และไม่มีข้อห้ามสร้าง UI
 
 ---
 
 ## 1. เป้าหมาย (Goals)
 
-1. ทำให้ **API เป็น product ที่สมบูรณ์และเชื่อถือได้** สำหรับให้ client ภายนอก (mobile / ระบบอื่น / Postman) มาเชื่อม
+**เป้าหมายปลายทาง**: สร้าง **เว็บแอป full-stack (Next.js)** ชื่อ **Tec Manage** สำหรับบริหารจัดการครุภัณฑ์ (asset) และงานซ่อมบำรุง (maintenance) ให้พนักงานในองค์กร (ADMIN / ช่าง TECHNICIAN) ใช้งานผ่าน **UI** และเปิดให้ระบบภายนอก (mobile / ระบบอื่น) เชื่อมผ่าน **API** ได้
+
+**เป้าหมายของเฟสปัจจุบัน (backend)**
+
+1. ทำให้ **API สมบูรณ์และเชื่อถือได้** เป็นฐานให้ทั้ง frontend ของเราเองและ client ภายนอก (mobile / Postman / ระบบอื่น) มาเชื่อม
 2. **ความถูกต้อง**: ทุก endpoint ต้องมี auth + permission ที่ถูกต้อง, validation ครบ, สถานะ/รหัสตอบกลับตรงสัญญา
 3. **ความปลอดภัย**: ปิดช่องโหว่ที่รู้ (ดู §12), ไม่มี secret ในโค้ด/history, audit log ครบ
 4. **ทดสอบได้**: มี automated test ครอบ endpoint หลัก และรันซ้ำได้ในเครื่องใหม่
+5. **พร้อมต่อยอดเป็น full-stack**: สัญญา API (§6) นิ่งและครบพอให้ทีม frontend สร้าง UI ต่อในเฟสถัดไปได้ทันที
 
 ## 2. ขอบเขต / ไม่ทำ (Scope / Non-goals)
 
+> **ผลลัพธ์ปลายทางของโปรเจกต์คือเว็บแอป full-stack**; ตารางนี้เทียบเฉพาะขอบเขตของ **เฟสนี้ (backend)** เท่านั้น
+
 | ทำ (เฟสนี้ — backend) | ไม่ทำในเฟสนี้ |
 | --- | --- |
-| แก้/เสริม `backend/src/app/api/**` และ `backend/src/lib/**` | สร้าง UI / frontend (จะทำใน **เฟสถัดไป** — คนละโฟลเดอร์ใน repo นี้) |
+| แก้/เสริม `backend/src/app/api/**` และ `backend/src/lib/**` | สร้าง UI / frontend — **ยังไม่ทำในเฟสนี้** จะทำใน **เฟสถัดไป** (โฟลเดอร์ `frontend/` ใน repo นี้) |
 | เพิ่ม permission check + test + hardening | งาน deploy (Vercel/cloud) — ตัดออกชั่วคราวตามคำสั่ง |
 | ทำ seed/migration ให้ reproducible | เพิ่มฟีเจอร์ธุรกิจใหม่ |
 | ทำให้ backend เสถียรพร้อมให้ frontend มาเชื่อม | |
@@ -31,11 +38,11 @@
 
 ```mermaid
 flowchart LR
-  C["Client ภายนอก<br/>(mobile / Postman / ระบบอื่น)"] -->|HTTP + cookie session| R["Next.js Route Handlers<br/>backend/src/app/api/**"]
+  C["Client ภายนอก<br/>(mobile / Postman / ระบบอื่น)"] -->|HTTP: cookie session หรือ Bearer token| R["Next.js Route Handlers<br/>backend/src/app/api/**"]
   R --> H["lib/apiAuth.ts (authz)<br/>lib/apiResponse.ts (handle/ok/err)"]
   H --> DB["lib/db.ts (Prisma)"]
   DB --> M[("MySQL :3307")]
-  R -.-> MW["proxy.ts<br/>กันทุก route ยกเว้น api/auth"]
+  R -.-> MW["proxy.ts<br/>กันทุก route ยกเว้น api/auth, api/health"]
   R --> AU["lib/apiResponse.writeAudit<br/>-> AuditLog"]
   style R fill:#c8e6c9,color:#1a5e20
   style H fill:#bbdefb,color:#0d47a1
@@ -43,9 +50,11 @@ flowchart LR
 ```
 
 - Runtime: Next.js `^16.3.5` (ติดตั้งจริง 16.4.6) (App Router, Turbopack), Node 18+
+- React: `react`/`react-dom` `^19.0.0` (อัปจาก 18 เมื่อ 2026-12-03)
 - DB: MySQL (Prisma `provider = "mysql"`), พอร์ต dev `3307`
 - Auth: NextAuth v5 (`next-auth@^5.0.0-beta.19`), Credentials provider, session strategy = JWT
-- Validation: zod `^4` (`lib/schemas.ts`)
+- Validation: zod `^4.6.7` (`lib/schemas.ts`)
+- Test: Vitest `^5.1.2` (`backend/vitest.config.mts`)
 
 ## 4. รายการไฟล์ + เจ้าของ
 
@@ -61,10 +70,10 @@ flowchart LR
 
 | ไฟล์ / โฟลเดอร์ | เจ้าของ agent | หมายเหตุ |
 | --- | --- | --- |
-| `backend/src/lib/auth.ts`, `backend/src/proxy.ts`, `backend/src/app/api/auth/**`, `backend/src/lib/apiAuth.ts` | **Backend-Auth** | auth + session + proxy + register |
-| `backend/src/app/api/{assets,maintenance,locations,users,import}/**`, `backend/src/lib/{schemas,rbac,apiResponse,errors,audit,bradminParser,bradminCsvParser,cache,utils}.ts` | **Backend-Core** | ตรรกะธุรกิจ + validation + RBAC |
+| `backend/src/lib/auth.ts`, `backend/src/proxy.ts`, `backend/src/app/api/auth/**`, `backend/src/lib/apiAuth.ts`, `backend/src/lib/apiToken.ts`, `backend/src/app/api/tokens/**` | **Backend-Auth** | auth + session + proxy + register + API token (machine-to-machine) |
+| `backend/src/app/api/{assets,maintenance,locations,users,import}/**`, `backend/src/lib/{schemas,rbac,apiResponse,errors,audit,bradminParser,bradminCsvParser,cache}.ts` | **Backend-Core** | ตรรกะธุรกิจ + validation + RBAC |
 | `backend/prisma/**`, `backend/src/lib/db.ts` | **Backend-Data** | schema, migration, seed, Prisma client, env |
-| `backend/tests/**`, `backend/vitest.config.ts` (ใหม่) | **QA Reviewer** | test harness + test ของ API |
+| `backend/tests/**`, `backend/vitest.config.mts` | **QA Reviewer** | test harness + test ของ API |
 | ~~`backend/src/features/**`~~ | **ลบแล้ว (2026-12-02)** | ตรวจแล้วว่าเป็น **dead code** — ลบทั้งโฟลเดอร์ ดู §12.1 |
 
 > กฎเหล็ก: 1 ไฟล์ มีเจ้าของเดียว ห้ามแก้ทับ ถ้าจำเป็นต้องแก้ไฟล์คนอื่น ให้รายงาน Planner
@@ -103,6 +112,7 @@ Response ผิดพลาด: `{ "error": string }` หรือ `{ "error": "
 | กรณี | status | body |
 | --- | --- | --- |
 | validation ไม่ผ่าน (ZodError) | 400 | `{error:"Validation failed", issues:[...]}` |
+| body เป็น JSON ผิดรูปแบบ (SyntaxError) | 400 | `{error:"Invalid JSON body"}` |
 | ไม่ได้ล็อกอิน (`ApiError 401`) | 401 | `{error:"Unauthorized"}` |
 | สิทธิ์ไม่พอ (`ApiError 403`) | 403 | `{error:"Forbidden"}` / `{error:"Permission denied: <perm>"}` |
 | unique ซ้ำ (P2002) | 409 | `{error:"Already exists"}` |
@@ -223,7 +233,7 @@ Response ผิดพลาด: `{ "error": string }` หรือ `{ "error": "
 - [x] test ที่เพิ่มในรอบนี้ ผ่านทั้งหมด (39/39)
 - [x] ทุก endpoint ตอบ status/body ตรง §6.1–6.2
 - [x] permission ตรง §7 (ไม่มี endpoint เปลี่ยนข้อมูลที่เหลือแค่ "auth เท่านั้น")
-- [ ] ไม่มี secret/token ในโค้ดหรือไฟล์ track — *ต้องยืนยันซ้ำ (ตรวจ history แล้วครั้งก่อน แต่ควรตรวจก่อนส่งมอบ)*
+- [x] ไม่มี secret/token ในโค้ดหรือไฟล์ track — ✅ ตรวจแล้ว (2026-12-04): track เฉพาะ `backend/.env.example` (ค่า placeholder); ไม่มี `.env` หรือ secret จริงในไฟล์ที่ track
 - [x] report ระบุชัดว่าอะไรทดสอบแล้ว/ยังไม่ได้ทดสอบ (ห้ามอ้างว่าทดสอบถ้าไม่ได้ทำ)
 
 > ข้อที่ยังไม่ติ๊ก = งานรอบถัดไป ไม่ใช่ blocker ของรอบนี้
@@ -274,7 +284,7 @@ Response ผิดพลาด: `{ "error": string }` หรือ `{ "error": "
 
 ## 13. ปรับกรอบโปรเจกต์ + เปลี่ยนชื่อโฟลเดอร์ (2026-12-03)
 
-- **กรอบที่ถูกต้อง**: Tec Manage **ไม่ใช่โปรเจกต์ API-only ถาวร** — กำลังอยู่ **เฟสพัฒนา backend**; frontend/UI จะทำ **ใน repo นี้** (โฟลเดอร์แยก) ใน **เฟสถัดไป** จึงไม่มีข้อห้ามสร้าง UI อีกต่อไป
+- **กรอบที่ถูกต้อง**: Tec Manage มี **เป้าหมายเป็นเว็บแอป full-stack web** — ปัจจุบันอยู่ **เฟสพัฒนา backend**; frontend/UI จะทำ **ใน repo นี้** (โฟลเดอร์ `frontend/`) ใน **เฟสถัดไป** จึง**ไม่ใช่โปรเจกต์ API-only** และไม่มีข้อห้ามสร้าง UI
 - **เปลี่ยนชื่อโฟลเดอร์**: `frontend/` → **`backend/`** (ของเดิมในโฟลเดอร์นี้เป็น backend/API ทั้งหมด ชื่อเดิมทำให้เข้าใจผิด)
   - workspace root: `package.json` → `workspaces: ["backend"]`, scripts `--workspace=backend`
   - `.gitignore`, CI (`working-directory: backend`), `backend/start-dev.ps1`, `backend/package.json` (`name: techmanage-backend`) อัปเดตแล้ว

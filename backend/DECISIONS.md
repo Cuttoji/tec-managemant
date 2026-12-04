@@ -13,10 +13,15 @@
 - **สถานะ**: wording "Backend/API-only / ไม่สร้าง UI กลับ" **แก้แล้ว** — ดูรายการ 2026-12-03 ด้านล่าง (โปรเจกต์ไม่ใช่ API-only ถาวร แต่กำลังอยู่เฟส backend)
 
 ## 2026-12-03 — ปรับกรอบโปรเจกต์เป็น "เฟส backend" + เปลี่ยนชื่อโฟลเดอร์ `frontend/` → `backend/`
-- **เลือก**: ระบุชัดว่า Tec Manage **ไม่ใช่โปรเจกต์ API-only ถาวร** — กำลังอยู่ **เฟสพัฒนา backend**; frontend/UI จะทำในเฟสถัดไป (โฟลเดอร์ `frontend/` แยกใน repo นี้) และเปลี่ยนชื่อโฟลเดอร์เดิม `frontend/` → **`backend/`**
+- **เลือก**: ระบุชัดว่า Tec Manage มี **เป้าหมายเป็นเว็บแอป full-stack web** (ไม่ใช่โปรเจกต์ API-only ถาวร) — ปัจจุบันอยู่ **เฟสพัฒนา backend**; frontend/UI จะทำในเฟสถัดไป (โฟลเดอร์ `frontend/` แยกใน repo นี้) และเปลี่ยนชื่อโฟลเดอร์เดิม `frontend/` → **`backend/`**
 - **เหตุผล**: เนื้อหาทั้งหมดในโฟลเดอร์เดิมคือ backend/API ชื่อ `frontend/` ทำให้เข้าใจผิด และเอกสารเดิมเขียนเป็นข้อห้ามสร้าง UI ซึ่งไม่ตรงกับแผนจริง
 - **ผลกระทบ**: แก้ `workspaces`/scripts ที่ root, `.gitignore`, CI (`working-directory`), `start-dev.ps1`, `package.json` (`techmanage-backend`) และเอกสารทุกฉบับ; type-check/test 39/39/build ผ่าน
 - **แทนที่**: wording "API-only" ของรายการ 2026-12-02 ด้านบน
+
+## 2026-12-04 — ระบุเป้าหมายโปรเจกต์ให้ชัด: เป็น "full-stack web"
+- **เลือก**: ระบุชัดในเอกสารทุกฉบับว่าเป้าหมายของ Tec Manage คือ **เว็บแอป full-stack web** (Next.js) — ให้พนักงาน (ADMIN/ช่าง) ใช้ผ่าน UI และเปิด API ให้ระบบภายนอกเชื่อมได้; เฟสปัจจุบันคือ backend, frontend/UI เป็นเฟสถัดไป
+- **เหตุผล**: เอกสารเดิมเน้น "backend/API" จนอ่านแล้วเข้าใจได้ว่าปลายทางเป็นแค่ API ทั้งที่แผนจริงคือเว็บแอปเต็มรูปแบบ
+- **ผลกระทบ**: ปรับถ้อยคำใน SPEC.md (§1/§2/§13), HANDOFF.md (§1.1), README.md, AGENTS.md และ DECISIONS.md ให้ตรงกัน
 
 ## 2026-12-02 — ฐานข้อมูลคือ MySQL (แก้เอกสารเดิมที่ผิด)
 - **เลือก**: MySQL, Prisma `provider = "mysql"`, พอร์ต dev `3307`
@@ -35,7 +40,7 @@
 ## 2026-12-02 — เลือก test runner = Vitest (✅ ยืนยันและติดตั้งแล้ว)
 - **เลือก**: Vitest (สำหรับ test ของ API)
 - **เหตุผล**: `backend/` ไม่มี test infra เดิม; Express/Jest ไม่อยู่ใน repo แล้ว; Vitest รองรับ TS + path alias `@/` ได้ทันที
-- **ผลกระทบ**: ติดตั้ง `vitest` เป็น devDependency, เพิ่ม script `npm test` (= `vitest run`) และ `vitest.config.mts`; test ปัจจุบัน 22/22 ผ่าน
+- **ผลกระทบ**: ติดตั้ง `vitest` เป็น devDependency, เพิ่ม script `npm test` (= `vitest run`) และ `vitest.config.mts`; test ตอนนั้น 22/22 ผ่าน (**ปัจจุบัน 39/39**)
 
 ## 2026-12-02 — `register` บังคับเป็น TECHNICIAN เสมอ
 - **เลือก**: ตัดฟิลด์ `role` ออกจาก `registerSchema`; endpoint บังคับ `role: 'TECHNICIAN'` ทุกครั้ง

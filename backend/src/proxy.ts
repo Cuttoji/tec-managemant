@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 /**
- * API-only proxy (formerly `middleware`).
+ * Auth proxy (formerly `middleware`).
  * ทุก route ยกเว้น NextAuth endpoints ต้องมี session
  * (ไม่มี UI ให้ redirect แล้ว จึงตอบ 401 JSON แทน)
  *
