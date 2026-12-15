@@ -3,6 +3,9 @@
 !/.github/workflows/**
 node_modules
 backend/.next
+frontend/.next
+frontend/test-results
+frontend/playwright-report
 
 # Build artifacts
 *.tsbuildinfo

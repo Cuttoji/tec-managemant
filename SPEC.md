@@ -1,8 +1,8 @@
 # SPEC.md — Tec Manage (Full-stack Web · เฟส backend)
 
 > เอกสารนี้เป็นสัญญากลางของโปรเจกต์ เจ้าของไฟล์: **Planner**
-> อัปเดตล่าสุด: 2026-12-04
-> เอกสารที่เกี่ยวข้อง: [DECISIONS.md](backend/DECISIONS.md), [AGENTS.md](backend/AGENTS.md), [HANDOFF.md](HANDOFF.md)
+> อัปเดตล่าสุด: 2026-12-07
+> เอกสารที่เกี่ยวข้อง: [DECISIONS.md](backend/DECISIONS.md), [AGENTS.md](backend/AGENTS.md), [HANDOFF.md](HANDOFF.md), [FRONTEND_SPEC.md](FRONTEND_SPEC.md) (แผนเฟส frontend)
 > หมายเหตุความถูกต้อง: เนื้อหาในไฟล์นี้สรุปจาก **โค้ดจริงใน repo ณ วันที่อัปเดต** เท่านั้น จุดที่ยังไม่ได้ตรวจจะระบุว่า "ต้องยืนยันในรอบ 1" ไม่เดา
 >
 > **สถานะโปรเจกต์**: **Tec Manage** เป็นโปรเจกต์ **full-stack web** (Next.js) สำหรับบริหารจัดการครุภัณฑ์/งานซ่อม — เป้าหมายปลายทางคือ **เว็บแอป** ให้พนักงาน (admin/ช่าง) ใช้งานผ่าน UI และเปิดให้ระบบภายนอกเชื่อมผ่าน API ได้ ปัจจุบันอยู่ **เฟสพัฒนา backend** (API + auth + DB); **frontend/UI จะทำต่อใน repo นี้ (โฟลเดอร์ `frontend/`) ในเฟสถัดไป** จึงไม่ใช่โปรเจกต์ "API-only" และไม่มีข้อห้ามสร้าง UI
@@ -71,7 +71,7 @@ flowchart LR
 | ไฟล์ / โฟลเดอร์ | เจ้าของ agent | หมายเหตุ |
 | --- | --- | --- |
 | `backend/src/lib/auth.ts`, `backend/src/proxy.ts`, `backend/src/app/api/auth/**`, `backend/src/lib/apiAuth.ts`, `backend/src/lib/apiToken.ts`, `backend/src/app/api/tokens/**` | **Backend-Auth** | auth + session + proxy + register + API token (machine-to-machine) |
-| `backend/src/app/api/{assets,maintenance,locations,users,import}/**`, `backend/src/lib/{schemas,rbac,apiResponse,audit,bradminParser,bradminCsvParser}.ts` | **Backend-Core** | ตรรกะธุรกิจ + validation + RBAC |
+| `backend/src/app/api/{assets,maintenance,locations,users,import}/**`, `backend/src/lib/{schemas,rbac,apiResponse,audit,bradminParser,bradminCsvParser,constants}.ts` | **Backend-Core** | ตรรกะธุรกิจ + validation + RBAC (+ helper `requireIntParam`/`parsePagination` ใน `apiResponse.ts`, ค่าคงที่ร่วมใน `constants.ts`) |
 | `backend/prisma/**`, `backend/src/lib/db.ts` | **Backend-Data** | schema, migration, seed, Prisma client, env |
 | `backend/tests/**`, `backend/vitest.config.mts` | **QA Reviewer** | test harness + test ของ API |
 | ~~`backend/src/features/**`~~ | **ลบแล้ว (2026-12-02)** | ตรวจแล้วว่าเป็น **dead code** — ลบทั้งโฟลเดอร์ ดู §12.1 |
@@ -191,7 +191,8 @@ Response ผิดพลาด: `{ "error": string }` หรือ `{ "error": "
 
 ## 8. การแบ่งงานและลำดับ agent
 
-> สถานะ: ✅ รอบ 1 และ รอบ 2 **ดำเนินการเสร็จแล้ว** (ดูหลักฐานใน §8.3)
+> สถานะ: ✅ รอบ 1, รอบ 2 และ **รอบ 3 (refactor & hardening, 2026-12-04)** **ดำเนินการเสร็จแล้ว** (ดูหลักฐานใน §8.3)
+> หมายเหตุ: การเปลี่ยนแปลงของรอบ 3 (helper `requireIntParam`/`parsePagination`, `lib/constants.ts`, `tests/routes.test.ts`, refactor `/api/import/bradmin*`) **ยังไม่ commit** — อยู่ใน working tree
 
 ### รอบที่ 1 — ความถูกต้อง + security (ทำพร้อมกันได้ 3 สาย)
 
@@ -208,7 +209,7 @@ Response ผิดพลาด: `{ "error": string }` หรือ `{ "error": "
 
 | สาย | agent | งาน | ต้องรอ | สถานะ |
 | --- | --- | --- | --- | --- |
-| D | **QA Reviewer** | ตั้ง Vitest + เขียน test ครอบ endpoint หลัก (auth 401/403, validation 400, happy path 200/201, state machine ของ ticket) | **รอ A, B เสร็จ** เพราะสัญญาต้องนิ่งก่อน | ✅ เสร็จ (ปัจจุบัน 39 tests ผ่าน) |
+| D | **QA Reviewer** | ตั้ง Vitest + เขียน test ครอบ endpoint หลัก (auth 401/403, validation 400, happy path 200/201, state machine ของ ticket) | **รอ A, B เสร็จ** เพราะสัญญาต้องนิ่งก่อน | ✅ เสร็จ (ปัจจุบัน 56 tests ผ่าน) |
 | E | **Planner** | อัปเดต SPEC/DECISIONS ตามผลจริง | รอ D | ✅ เสร็จ (ไฟล์นี้) |
 
 ### 8.3 หลักฐานการตรวจ (verified evidence)
@@ -279,7 +280,7 @@ Response ผิดพลาด: `{ "error": string }` หรือ `{ "error": "
 แก้: เปลี่ยนเป็น `asset:approve`, `asset:retire`, `location:manage`, `import:run` ตาม §7 แล้ว
 
 ### 12.6 เอกสาร/ของค้างอื่น
-- `HANDOFF.md` — ✅ อัปเดตให้ตรงกับสถานะจริงแล้ว (2026-12-03)
+- `HANDOFF.md` — ✅ อัปเดตให้ตรงกับสถานะจริงแล้ว (2026-12-07)
 - `backend/src/lib/utils.ts` — ✅ ลบแล้ว (ไม่มีใครใช้; ดู §12.1)
 - `npm run lint` — ✅ แก้แล้ว (§11 ข้อ 6): ESLint 9 + flat config (`backend/eslint.config.mjs`), แทน `next lint` ที่ถูกตัดใน Next 16
 

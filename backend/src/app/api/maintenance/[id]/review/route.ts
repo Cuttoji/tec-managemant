@@ -2,17 +2,9 @@ import { db } from '@/lib/db';
 import { handle, ok, err, requireIntParam, writeAudit } from '@/lib/apiResponse';
 import { requireApiAdmin } from '@/lib/apiAuth';
 import { reviewMaintenanceSchema } from '@/lib/schemas';
+import { MAINTENANCE_INCLUDE_FULL } from '@/lib/constants';
 
 type Ctx = { params?: Promise<Record<string, string>> };
-
-const INCLUDE_FULL = {
-  asset:      { include: { location: true } },
-  dispatcher: { select: { id: true, name: true, email: true, role: true } },
-  technician: { select: { id: true, name: true, email: true, role: true } },
-  reviewer:   { select: { id: true, name: true, email: true, role: true } },
-  loanerAsset: { select: { id: true, assetTag: true, serialNumber: true, model: true } },
-  components: true,
-} as const;
 
 // POST /api/maintenance/[id]/review
 export const POST = handle(async (req: Request, ctx: Ctx | undefined) => {
@@ -52,7 +44,7 @@ export const POST = handle(async (req: Request, ctx: Ctx | undefined) => {
       };
 
   const updated = await db.maintenanceLog.update({
-    where: { id: id }, data, include: INCLUDE_FULL,
+    where: { id: id }, data, include: MAINTENANCE_INCLUDE_FULL,
   });
 
   await writeAudit({

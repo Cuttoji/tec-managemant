@@ -2,6 +2,7 @@ import NextAuth from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
 import { z } from 'zod';
 import { db } from '@/lib/db';
+import { SESSION_MAX_AGE_SECONDS } from '@/lib/constants';
 // Prisma `Role` type can be unavailable in the backend build; use `string` instead
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -49,7 +50,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   secret: process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET,
   // ต้อง true เมื่อรัน production หลัง reverse proxy (ไม่ตั้ง = UntrustedHost → 500)
   trustHost: true,
-  session: { strategy: 'jwt', maxAge: 8 * 60 * 60 }, // 8 hours
+  session: { strategy: 'jwt', maxAge: SESSION_MAX_AGE_SECONDS },
 
   // ไม่กำหนด pages เอง — แอปนี้เป็น API-only แล้ว (หน้า /login ถูกลบ)
   // NextAuth จะใช้หน้าสำเร็จรูปที่ /api/auth/signin แทน

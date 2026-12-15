@@ -1,5 +1,5 @@
 import { db } from '@/lib/db';
-import { handle, ok, parsePagination, writeAudit } from '@/lib/apiResponse';
+import { handle, ok, err, parsePagination, writeAudit } from '@/lib/apiResponse';
 import { requireApiAuth, requireApiAdmin } from '@/lib/apiAuth';
 import { createAssetSchema } from '@/lib/schemas';
 
@@ -26,8 +26,19 @@ export const GET = handle(async (req: Request) => {
       { model:        { contains: q } },
     ];
   }
-  if (sp.get('type'))        where.type        = sp.get('type');
-  if (sp.get('locationId'))  where.locationId  = Number(sp.get('locationId'));
+  if (sp.get('type')) {
+    const VALID_TYPES = ['PRINTER', 'COMPUTER', 'SCANNER', 'OTHER'];
+    const typeParam = sp.get('type')!;
+    if (!VALID_TYPES.includes(typeParam)) {
+      return err(`type must be one of: ${VALID_TYPES.join(', ')}`, 400);
+    }
+    where.type = typeParam;
+  }
+  if (sp.get('locationId')) {
+    const locId = Number(sp.get('locationId'));
+    if (!Number.isInteger(locId) || locId <= 0) return err('Invalid locationId', 400);
+    where.locationId = locId;
+  }
   if (sp.get('needsReview') === 'true')  where.needsReview = true;
   if (sp.get('isActive') === 'true')     where.isActive    = true;
   if (sp.get('isActive') === 'false')    where.isActive    = false;

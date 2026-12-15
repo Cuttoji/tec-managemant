@@ -2,17 +2,9 @@ import { db } from '@/lib/db';
 import { handle, ok, err, requireIntParam, writeAudit } from '@/lib/apiResponse';
 import { requireApiAuth, requireApiPermission } from '@/lib/apiAuth';
 import { updateRepairDetailsSchema } from '@/lib/schemas';
+import { MAINTENANCE_INCLUDE_FULL } from '@/lib/constants';
 
 type Ctx = { params?: Promise<Record<string, string>> };
-
-const INCLUDE_FULL = {
-  asset:      { include: { location: true } },
-  dispatcher: { select: { id: true, name: true, email: true, role: true } },
-  technician: { select: { id: true, name: true, email: true, role: true } },
-  reviewer:   { select: { id: true, name: true, email: true, role: true } },
-  loanerAsset: { select: { id: true, assetTag: true, serialNumber: true, model: true } },
-  components: true,
-} as const;
 
 // GET /api/maintenance/[id]
 export const GET = handle(async (req: Request, ctx: Ctx | undefined) => {
@@ -21,7 +13,7 @@ export const GET = handle(async (req: Request, ctx: Ctx | undefined) => {
 
   const m = await db.maintenanceLog.findUnique({
     where: { id: id },
-    include: INCLUDE_FULL,
+    include: MAINTENANCE_INCLUDE_FULL,
   });
   if (!m) return err('Not found', 404);
   return ok(m);
@@ -61,7 +53,7 @@ export const PUT = handle(async (req: Request, ctx: Ctx | undefined) => {
   if (data.partReplacedAt) data.partReplacedAt = new Date(data.partReplacedAt);
 
   const updated = await db.maintenanceLog.update({
-    where: { id: id }, data, include: INCLUDE_FULL,
+    where: { id: id }, data, include: MAINTENANCE_INCLUDE_FULL,
   });
 
   await writeAudit({

@@ -11,6 +11,7 @@ export const POST = handle(async (req: Request, ctx: Ctx | undefined) => {
 
   const existing = await db.asset.findUnique({ where: { id: id } });
   if (!existing) return err('Asset not found', 404);
+  if (!existing.needsReview) return err('Asset is not pending review', 409);
 
   const asset = await db.asset.update({
     where: { id: id },

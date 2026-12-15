@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { GRANTABLE_PERMISSIONS } from './rbac';
+import { ASSET_TYPES } from './constants';
 
 // ─── Auth ─────────────────────────────────────────────────────────────────────
 export const loginSchema = z.object({
@@ -21,7 +22,7 @@ export const registerSchema = z.object({
 
 // ─── Assets ───────────────────────────────────────────────────────────────────
 export const createAssetSchema = z.object({
-  type:         z.enum(['PRINTER', 'COMPUTER', 'SCANNER', 'OTHER']),
+  type:         z.enum(ASSET_TYPES),
   model:        z.string().max(200).optional().nullable(),
   assetTag:     z.string().max(50).optional().nullable(),
   serialNumber: z.string().max(100).optional().nullable(),

@@ -1,6 +1,6 @@
 # HANDOFF.md
 
-> เอกสารนี้เขียนจาก **สถานะจริงของ repo ปัจจุบัน** เท่านั้น อ้างอิงจากไฟล์ใน repo และผลลัพธ์คำสั่งที่รันจริงในเครื่อง (2026-12-04) จุดที่ยังไม่ได้ตรวจจะระบุว่า "ยังไม่ได้ตรวจ" ไม่เดา
+> เอกสารนี้เขียนจาก **สถานะจริงของ repo ปัจจุบัน** เท่านั้น อ้างอิงจากไฟล์ใน repo และผลลัพธ์คำสั่งที่รันจริงในเครื่อง (2026-12-07) จุดที่ยังไม่ได้ตรวจจะระบุว่า "ยังไม่ได้ตรวจ" ไม่เดา
 > เอกสารที่เกี่ยวข้อง: [SPEC.md](SPEC.md), [backend/DECISIONS.md](backend/DECISIONS.md), [backend/AGENTS.md](backend/AGENTS.md)
 
 ## 0. สถานะตรวจจริงล่าสุด (verified state)
@@ -9,12 +9,13 @@
 | --- | --- | --- |
 | Type-check | `cd backend && npm run type-check` | ✅ exit 0 |
 | Build | `cd backend && npm run build` | ✅ Next.js 16.4.6 compiled successfully (30 API routes, ไม่มีหน้าเว็บ) |
-| API tests | `cd backend && npm test` | ✅ 39/39 ผ่าน (Vitest, 6 ไฟล์) |
+| API tests | `cd backend && npm test` | ✅ 56/56 ผ่าน (Vitest, 7 ไฟล์) |
 | Prisma validate | `cd backend && npx prisma validate` | ✅ exit 0 |
 | Migrate | `prisma migrate status` | ✅ schema up to date (baseline migration แล้ว) |
 | Seed | `npm run seed` | ✅ ผ่าน + idempotent |
 | E2E (MySQL จริง) | `npm run start` + ยิง API | ✅ health=200, no-session=401, admin `/api/users`=200, tech `/api/users`=403, tech approve=403 **+ API token 16/16 ผ่าน** (2026-12-03: ออก token, Bearer=200, tech token `/api/users`=403, revoke→401, list ไม่มี secret) |
-| Lint | `cd backend && npm run lint` | ✅ ESLint 9 + flat config (`backend/eslint.config.mjs`) — 48 ไฟล์, 0 error |
+| Lint | `cd backend && npm run lint` | ✅ ESLint 9 + flat config (`backend/eslint.config.mjs`) — 0 error |
+| Git | `git status` | ⚠️ commit ล่าสุด = `eec96e5` (2026-12-04); **มีไฟล์แก้ค้างยังไม่ commit** 15 ไฟล์ + `backend/src/lib/constants.ts` ใหม่ (ดู §13) |
 
 ---
 
@@ -233,10 +234,11 @@ npm run build
 | `apiAuth.test.ts` | `requireApiAuth` 401, `requireApiAdmin` 403/allow, `requireApiPermission` (ADMIN bypass / 403 / allow / 401) — mock `@/lib/auth` (8 tests) |
 | `apiAuthToken.test.ts` | bearer token: resolve/hash lookup, ADMIN 9 perms, unknown/revoked/expired/inactive → 401, ไม่ fallback ไป session, fallback เมื่อไม่มี bearer (10 tests) |
 | `apiToken.test.ts` | `generateApiToken`/`hashApiToken`/`apiTokenPrefix` (format, hash, uniqueness) (4 tests) |
-| `apiResponse.test.ts` | `handle()` error mapping: ApiError→status, ZodError→400+issues, malformed JSON→400 (3 tests) |
+| `apiResponse.test.ts` | `handle()` error mapping (ApiError→status, ZodError→400+issues, malformed JSON→400, P2003→400) + `parsePagination` (defaults/skip/clamp 100) + `requireIntParam` (valid/404) (11 tests) |
+| `routes.test.ts` | route hardening (mock DB): GET `/api/assets` pagination defaults + cap limit 100, `/api/assets/[id]` id ผิดรูป→404, POST `claim` (404/200/409), POST `permissions` schema→400 (9 tests) |
 | `parsers.test.ts` | parseBrAdminCsv (header/rows/null cell/CSV-injection/empty) + parseBrAdminXml (5 tests) |
 
-> ยังไม่มี integration test ที่ต่อ DB จริง — รอบนี้เป็น unit test เท่านั้น (39 tests, 6 ไฟล์)
+> ยังไม่มี integration test ที่ต่อ DB จริง — Test เป็น unit/route-level (mock DB) เท่านั้น (56 tests, 7 ไฟล์)
 
 ---
 
@@ -253,7 +255,15 @@ npm run build
 
 ---
 
-## 8. งานที่เสร็จแล้วในรอบล่าสุด (2026-12-02)
+## 8. งานที่เสร็จแล้วในรอบล่าสุด (2026-12-04)
+
+**Refactor & API hardening (commit `eec96e5`)** — 2026-12-04:
+- เพิ่ม helper กลางใน [backend/src/lib/apiResponse.ts](backend/src/lib/apiResponse.ts): `requireIntParam()` (route param ไม่ใช่จำนวนเต็มบวก → 404 แทน 500) และ `parsePagination()` (default `page=1, limit=25`, clamp limit 1..100)
+- route ที่รับ `[id]` ทั้งหมดเปลี่ยนมาใช้ `requireIntParam()`; list route (`/api/assets`, `/api/maintenance`) ใช้ `parsePagination()`
+- เพิ่ม [backend/src/lib/constants.ts](backend/src/lib/constants.ts) รวมค่าที่ใช้ร่วม (`MAINTENANCE_INCLUDE_FULL`, `SESSION_MAX_AGE_SECONDS`, `ASSET_TYPES`, `MAINTENANCE_STATUSES`) แล้วอ้างใน route/`auth.ts`
+- refactor `/api/import/bradmin` และ `/api/import/bradmin/csv` + ปรับ response/error ให้ตรงสัญญา `handle()`
+- เพิ่ม test [backend/tests/routes.test.ts](backend/tests/routes.test.ts) (9 tests) → รวมเป็น 56 tests / 7 ไฟล์
+- ⚠️ การเปลี่ยนแปลงชุดนี้ **ยังไม่ commit** (ยังอยู่ใน working tree)
 
 **ความถูกต้อง/ความปลอดภัย (Backend)** — ปิดในรอบ 1:
 - register ยกระดับสิทธิ์ได้ → ตัด `role` + บังคับ TECHNICIAN
@@ -279,13 +289,14 @@ npm run build
 
 ---
 
-## 9. ปัญหาที่ค้างอยู่ (updated 2026-12-02)
+## 9. ปัญหาที่ค้างอยู่ (updated 2026-12-07)
 
 - ~~npm audit เหลือ **1 vulnerability: `zod` (high)**~~ → ✅ **ปิดแล้ว**: อัป `zod` 3→4 (ติดตั้ง 4.6.7) แก้ breaking เฉพาะ `schemas.ts` 2 จุด (`required_error` → `error`) — `npm audit --omit=dev` = **found 0 vulnerabilities**; E2E ยืนยัน ZodError ยังคืน 400 + `issues[]` ถูกต้อง
 - ~~Next 16 deprecate **React 18** (Next 17 จะบังคับ React 19)~~ → ✅ **ปิดแล้ว (2026-12-03)**: อัป `react`/`react-dom` 18→**19.3.1** + `@types/react*` ^19; type-check/test 39/39/build (30 routes)/lint ผ่าน; คำเตือน deprecation ใน build หายไป
 - `mapImageUrl` และ asset image เก็บเป็น base64 data URL (ไม่ใช่ object storage) — ดู TODO ในโค้ดที่เกี่ยวข้อง
 - ~~ไม่มี API token/API key สำหรับ machine-to-machine~~ → ✅ **ทำแล้ว + verify (2026-12-03)**: โมเดล `ApiToken` + `GET/POST /api/tokens`, `DELETE /api/tokens/[id]` (admin); `requireApiAuth` รับ `Authorization: Bearer` (สืบทอด role/permission ของเจ้าของ); apply migration `20261203000000_add_api_token` กับ MySQL จริงแล้ว; E2E 16/16 ผ่าน
-- ไม่มี integration test ที่ต่อ DB จริง — มีแต่ unit test 39 ตัว (E2E ทำมือกับ MySQL จริงผ่านแล้ว)
+- ไม่มี integration test ที่ต่อ DB จริง — มีแต่ unit/route-level test 56 ตัว (mock DB); E2E ทำมือกับ MySQL จริงผ่านแล้ว
+- ⚠️ มีการเปลี่ยนแปลงใน working tree ที่ **ยังไม่ commit** (refactor `eec96e5` ต่อยอด: helper, `constants.ts`, `routes.test.ts`) — ต้อง commit ก่อนส่งงาน
 - ~~malformed JSON body คืน 500~~ → ✅ **ปิดแล้ว (2026-12-03)**: เพิ่ม branch `SyntaxError` → 400 (`Invalid JSON body`) ใน [backend/src/lib/apiResponse.ts](backend/src/lib/apiResponse.ts) + test `tests/apiResponse.test.ts` (3 tests) — test 39/39 ผ่าน
 - ✅ migration `20261203000000_add_api_token` apply กับ MySQL จริงแล้ว (2026-12-03) + E2E API token ผ่าน 16/16
 - Prisma migration ใช้ baseline `20261113000000_init` (ตอนแรกเจอ P3005 เพราะ DB มี schema แต่ไม่มีประวัติ migration แก้ด้วย `migrate resolve --applied`)
@@ -306,6 +317,8 @@ npm run build
 | 8 | ~~อัป zod 3→4 ปิด vuln สุดท้าย~~ | ✅ อัปเป็น 4.6.7 + test/E2E ผ่าน | แก้ `required_error`→`error` 2 จุด; ZodError ยังคืน 400 + issues |
 | 9 | ~~(ถ้าจำเป็น) อัป React 18→19~~ | ✅ อัปเป็น 19.3.1 + type-check/test/build/lint ผ่าน (2026-12-03) | ลบ deprecation warning ของ Next 16 |
 | 10 | ~~malformed JSON body คืน 500~~ | ✅ SyntaxError→400 + 3 tests (2026-12-03) | `handle()` ใน `apiResponse.ts` |
+| 11 | **commit งานที่ค้างใน working tree** (helper `requireIntParam`/`parsePagination`, `lib/constants.ts`, `routes.test.ts`, refactor import) | ยังไม่ทำ — `git status` แสดง 15 ไฟล์แก้ + 1 ไฟล์ใหม่ | ยังไม่ commit; type-check/test 56/56/build/lint ผ่านแล้ว |
+| 12 | **เริ่มเฟสถัดไป: frontend/UI** | ยังไม่เริ่ม | สร้างโฟลเดอร์ `frontend/` ใหม่ที่ root + เพิ่มใน workspaces; ใช้สัญญา API §6 |
 
 ---
 

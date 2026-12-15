@@ -2,7 +2,6 @@ import { db } from '@/lib/db';
 import { handle, ok, err, requireIntParam, writeAudit } from '@/lib/apiResponse';
 import { requireApiAdmin } from '@/lib/apiAuth';
 import { grantPermissionSchema } from '@/lib/schemas';
-import { GRANTABLE_PERMISSIONS } from '@/lib/rbac';
 
 type Ctx = { params?: Promise<Record<string, string>> };
 
@@ -27,18 +26,17 @@ export const POST = handle(async (req: Request, ctx: Ctx | undefined) => {
 
   const body = grantPermissionSchema.parse(await req.json());
 
-  if (!GRANTABLE_PERMISSIONS.includes(body.permission)) {
-    return err(`permission must be one of: ${GRANTABLE_PERMISSIONS.join(', ')}`, 400);
-  }
-
   const target = await db.user.findUnique({ where: { id } });
   if (!target) return err('User not found', 404);
   if (target.role !== 'TECHNICIAN') {
     return err('Permissions can only be granted to TECHNICIAN users', 400);
   }
 
-  const perm = await db.userPermission.create({
-    data: { userId: id, permission: body.permission, grantedBy: Number(admin.id) },
+  // upsert: idempotent — re-granting an existing permission returns 200, not 409.
+  const perm = await db.userPermission.upsert({
+    where:  { userId_permission: { userId: id, permission: body.permission } },
+    create: { userId: id, permission: body.permission, grantedBy: Number(admin.id) },
+    update: { grantedBy: Number(admin.id), grantedAt: new Date() },
   });
 
   await writeAudit({

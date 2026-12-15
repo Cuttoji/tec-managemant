@@ -1,16 +1,8 @@
 import { db } from '@/lib/db';
-import { handle, ok, parsePagination, writeAudit } from '@/lib/apiResponse';
+import { handle, ok, err, parsePagination, writeAudit } from '@/lib/apiResponse';
 import { requireApiAuth, requireApiAdmin } from '@/lib/apiAuth';
 import { createMaintenanceSchema } from '@/lib/schemas';
-
-const INCLUDE_FULL = {
-  asset:      { include: { location: true } },
-  dispatcher: { select: { id: true, name: true, email: true, role: true } },
-  technician: { select: { id: true, name: true, email: true, role: true } },
-  reviewer:   { select: { id: true, name: true, email: true, role: true } },
-  loanerAsset: { select: { id: true, assetTag: true, serialNumber: true, model: true } },
-  components: true,
-} as const;
+import { MAINTENANCE_INCLUDE_FULL } from '@/lib/constants';
 
 // GET /api/maintenance
 export const GET = handle(async (req: Request) => {
@@ -20,18 +12,37 @@ export const GET = handle(async (req: Request) => {
   const { page, limit, skip } = parsePagination(sp);
 
   const where: any = {};
-  if (sp.get('status'))   where.status = sp.get('status');
-  if (sp.get('dateFrom') || sp.get('dateTo')) {
+
+  const statusParam = sp.get('status');
+  if (statusParam) {
+    const VALID_STATUSES = ['OPEN', 'IN_PROGRESS', 'COMPLETED', 'REVIEWED'];
+    if (!VALID_STATUSES.includes(statusParam)) {
+      return err(`status must be one of: ${VALID_STATUSES.join(', ')}`, 400);
+    }
+    where.status = statusParam;
+  }
+
+  const dateFrom = sp.get('dateFrom');
+  const dateTo   = sp.get('dateTo');
+  if (dateFrom || dateTo) {
     where.createdAt = {};
-    if (sp.get('dateFrom')) where.createdAt.gte = new Date(sp.get('dateFrom')!);
-    if (sp.get('dateTo'))   where.createdAt.lte = new Date(sp.get('dateTo')! + 'T23:59:59Z');
+    if (dateFrom) {
+      const d = new Date(dateFrom);
+      if (isNaN(d.getTime())) return err('Invalid dateFrom', 400);
+      where.createdAt.gte = d;
+    }
+    if (dateTo) {
+      const d = new Date(dateTo + 'T23:59:59Z');
+      if (isNaN(d.getTime())) return err('Invalid dateTo', 400);
+      where.createdAt.lte = d;
+    }
   }
 
   const [items, total] = await Promise.all([
     db.maintenanceLog.findMany({
       where, skip, take: limit,
       orderBy: { createdAt: 'desc' },
-      include: INCLUDE_FULL,
+      include: MAINTENANCE_INCLUDE_FULL,
     }),
     db.maintenanceLog.count({ where }),
   ]);

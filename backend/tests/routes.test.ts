@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   db: {
     asset:          { findMany: vi.fn(), count: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
     maintenanceLog: { findMany: vi.fn(), count: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn(), update: vi.fn(), create: vi.fn() },
-    userPermission: { findMany: vi.fn(), create: vi.fn(), delete: vi.fn(), createMany: vi.fn() },
+    userPermission: { findMany: vi.fn(), create: vi.fn(), upsert: vi.fn(), delete: vi.fn(), createMany: vi.fn() },
     user:           { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
     auditLog:       { create: vi.fn() },
   },
@@ -118,7 +118,7 @@ describe('POST /api/users/[id]/permissions — schema', () => {
 
   it('grants a known permission', async () => {
     mocks.db.user.findUnique.mockResolvedValue({ id: 2, role: 'TECHNICIAN' });
-    mocks.db.userPermission.create.mockResolvedValue({ permission: 'asset:edit' });
+    mocks.db.userPermission.upsert.mockResolvedValue({ permission: 'asset:edit' });
 
     const res = await grantPermission(
       new Request('http://x/api/users/2/permissions', {
