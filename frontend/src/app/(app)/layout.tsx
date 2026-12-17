@@ -16,6 +16,7 @@ export default function AppLayout({
   const router = useRouter();
   const pathname = usePathname();
   const { user, isLoading } = useSession();
+  const [sidebarOpen, setSidebarOpen] = React.useState(false);
 
   // client guard: ถ้าไม่มี session ให้ redirect ไป /login
   React.useEffect(() => {
@@ -31,10 +32,12 @@ export default function AppLayout({
 
   return (
     <div className="flex min-h-screen">
-      <Sidebar />
+      <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar />
-        <main className="flex-1 p-3 sm:p-4 md:p-6">{children}</main>
+        <Topbar onOpenSidebar={() => setSidebarOpen(true)} />
+        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          <div className="mx-auto w-full max-w-[1440px]">{children}</div>
+        </main>
       </div>
     </div>
   );

@@ -48,7 +48,7 @@ export function LoginForm({ callbackUrl = '/' }: { callbackUrl?: string }) {
   }
 
   return (
-    <Card className="w-full max-w-sm">
+    <Card className="w-full max-w-sm border-0 bg-transparent shadow-none md:max-w-md">
       <CardHeader>
         <CardTitle className="text-xl">เข้าสู่ระบบ</CardTitle>
         <CardDescription>

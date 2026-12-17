@@ -6,6 +6,7 @@ import {
   Upload,
   Users,
   Wrench,
+  FileText,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -40,6 +41,7 @@ export const NAV_ITEMS: NavItem[] = [
     testId: 'nav-import',
   },
   { href: '/tokens', label: 'API Tokens', icon: KeyRound, role: 'ADMIN', testId: 'nav-tokens' },
+  { href: '/reports', label: 'สรุปรายงาน', icon: FileText, testId: 'nav-reports' },
 ];
 
 export function isActivePath(pathname: string, href: string): boolean {

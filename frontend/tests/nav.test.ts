@@ -11,7 +11,7 @@ const admin = makeUser('ADMIN');
 const technician = makeUser('TECHNICIAN');
 const importer = makeUser('TECHNICIAN', ['import:run']);
 
-const BASIC_MENU = ['nav-dashboard', 'nav-assets', 'nav-maintenance', 'nav-locations'];
+const BASIC_MENU = ['nav-dashboard', 'nav-assets', 'nav-maintenance', 'nav-locations', 'nav-reports'];
 
 describe('navItemsForUser', () => {
   it('ADMIN เห็นเมนูครบทุกอัน', () => {
