@@ -17,7 +17,7 @@ import { requireApiAuth, requireApiAdmin, requireApiPermission } from '@/lib/api
 import { hashApiToken } from '@/lib/apiToken';
 
 function bearer(token: string) {
-  return new Request('http://localhost:3002/api/assets', {
+  return new Request('http://localhost:3001/api/assets', {
     headers: { authorization: `Bearer ${token}` },
   });
 }
@@ -65,7 +65,8 @@ describe('bearer token auth', () => {
     });
     const res = await requireApiAuth(bearer('tec_admin'));
     expect(res.user.permissions).toContain('user:manage');
-    expect(res.user.permissions).toHaveLength(9);
+    expect(res.user.permissions).toContain('stock:manage');
+    expect(res.user.permissions).toHaveLength(12);
   });
 
   it('rejects an unknown token with 401', async () => {
@@ -108,7 +109,7 @@ describe('bearer token auth', () => {
     authMock.mockResolvedValue({
       user: { id: '2', role: 'ADMIN', email: 'admin@demo.com', permissions: [] },
     });
-    const req = new Request('http://localhost:3002/api/assets');
+    const req = new Request('http://localhost:3001/api/assets');
     const res = await requireApiAuth(req);
     expect(res.user.role).toBe('ADMIN');
     expect(findUniqueMock).not.toHaveBeenCalled();

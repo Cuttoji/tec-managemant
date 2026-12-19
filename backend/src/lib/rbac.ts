@@ -12,7 +12,10 @@ export type Permission =
   | 'asset:retire'
   | 'location:manage'
   | 'user:manage'
-  | 'import:run';
+  | 'customer:manage'
+  | 'import:run'
+  | 'stock:view'
+  | 'stock:manage';
 
 const ROLE_PERMISSIONS: Record<string, Permission[]> = {
   ADMIN: [
@@ -24,17 +27,21 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     'asset:retire',
     'location:manage',
     'user:manage',
+    'customer:manage',
     'import:run',
+    'stock:view',
+    'stock:manage',
   ],
   TECHNICIAN: [
     'maintenance:claim',
     'maintenance:complete',
     'maintenance:edit',
+    'stock:view',
   ],
 };
 
 // Permissions an ADMIN may grant to a TECHNICIAN on top of the role defaults.
-export const GRANTABLE_PERMISSIONS = ['asset:edit', 'location:manage'] as const;
+export const GRANTABLE_PERMISSIONS = ['asset:edit', 'location:manage', 'stock:manage'] as const;
 
 // ─── Checks ───────────────────────────────────────────────────────────────────
 

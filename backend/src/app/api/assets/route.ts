@@ -2,10 +2,11 @@ import { db } from '@/lib/db';
 import { handle, ok, err, parsePagination, writeAudit } from '@/lib/apiResponse';
 import { requireApiAuth, requireApiAdmin } from '@/lib/apiAuth';
 import { createAssetSchema } from '@/lib/schemas';
+import { resolveCustomerContract, assertLocationCustomer } from '@/lib/customerContract';
 
 const ASSET_FIELDS = [
-  'type', 'model', 'serialNumber', 'assetTag', 'locationId',
-  'cpu', 'ramGb', 'storageType', 'storageGb', 'purchaseDate',
+  'type', 'brand', 'model', 'serialNumber', 'assetTag', 'locationId',
+  'customerId', 'contractId', 'cpu', 'ramGb', 'storageType', 'storageGb', 'purchaseDate',
 ] as const;
 
 // GET /api/assets — list with pagination + filters
@@ -24,6 +25,7 @@ export const GET = handle(async (req: Request) => {
       { serialNumber: { contains: q } },
       { assetTag:     { contains: q } },
       { model:        { contains: q } },
+      { brand:        { contains: q } },
     ];
   }
   if (sp.get('type')) {
@@ -39,6 +41,14 @@ export const GET = handle(async (req: Request) => {
     if (!Number.isInteger(locId) || locId <= 0) return err('Invalid locationId', 400);
     where.locationId = locId;
   }
+  for (const field of ['customerId', 'contractId'] as const) {
+    const rawId = sp.get(field);
+    if (rawId !== null) {
+      const id = Number(rawId);
+      if (!Number.isInteger(id) || id <= 0) return err(`Invalid ${field}`, 400);
+      where[field] = id;
+    }
+  }
   if (sp.get('needsReview') === 'true')  where.needsReview = true;
   if (sp.get('isActive') === 'true')     where.isActive    = true;
   if (sp.get('isActive') === 'false')    where.isActive    = false;
@@ -47,7 +57,7 @@ export const GET = handle(async (req: Request) => {
     db.asset.findMany({
       where, skip, take: limit,
       orderBy: { id: 'desc' },
-      include: { location: true },
+      include: { location: true, customer: true, contract: true },
     }),
     db.asset.count({ where }),
   ]);
@@ -69,7 +79,13 @@ export const POST = handle(async (req: Request) => {
   if (data.storageGb)   data.storageGb   = Number(data.storageGb);
   if (data.purchaseDate) data.purchaseDate = new Date(data.purchaseDate);
 
-  const asset = await db.asset.create({ data });
+  Object.assign(data, await resolveCustomerContract(body.customerId, body.contractId));
+  await assertLocationCustomer(body.locationId, data.customerId ?? null);
+
+  const asset = await db.asset.create({
+    data,
+    include: { location: true, customer: true, contract: true },
+  });
 
   await writeAudit({
     userId: Number(user.id), action: 'asset.create',

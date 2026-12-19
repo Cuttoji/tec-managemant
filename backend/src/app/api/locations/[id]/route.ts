@@ -11,10 +11,12 @@ export const PUT = handle(async (req: Request, ctx: Ctx | undefined) => {
   const id = await requireIntParam(ctx);
 
   const body = updateLocationSchema.parse(await req.json());
+  const data: { name: string; customerId?: number | null } = { name: body.name.trim() };
+  if (body.customerId !== undefined) data.customerId = body.customerId;
 
   const loc = await db.location.update({
     where: { id: id },
-    data:  { name: body.name.trim() },
+    data,
   });
 
   await writeAudit({

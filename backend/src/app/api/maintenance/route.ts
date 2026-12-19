@@ -38,6 +38,17 @@ export const GET = handle(async (req: Request) => {
     }
   }
 
+  const assetFilter: { customerId?: number; contractId?: number } = {};
+  for (const field of ['customerId', 'contractId'] as const) {
+    const rawId = sp.get(field);
+    if (rawId !== null) {
+      const id = Number(rawId);
+      if (!Number.isInteger(id) || id <= 0) return err(`Invalid ${field}`, 400);
+      assetFilter[field] = id;
+    }
+  }
+  if (Object.keys(assetFilter).length > 0) where.asset = assetFilter;
+
   const [items, total] = await Promise.all([
     db.maintenanceLog.findMany({
       where, skip, take: limit,
@@ -55,10 +66,17 @@ export const POST = handle(async (req: Request) => {
   const { user } = await requireApiAdmin(req);
   const body = createMaintenanceSchema.parse(await req.json());
 
+  const partsRequested = body.partsRequested ?? null;
+  const issueDetailsWithParts = partsRequested
+    ? `อะไหล่เบิก: ${partsRequested}\n\nอาการเสีย: ${body.issueDetails}`
+    : body.issueDetails;
+
   const m = await db.maintenanceLog.create({
     data: {
       assetId:      body.assetId,
-      issueDetails: body.issueDetails,
+      issueDetails: issueDetailsWithParts,
+      requesterName: body.requesterName ?? null,
+      requesterContact: body.requesterContact ?? null,
       dispatcherId: Number(user.id),
       status:       'OPEN',
     },

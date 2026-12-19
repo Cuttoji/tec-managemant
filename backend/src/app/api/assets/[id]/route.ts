@@ -2,12 +2,13 @@ import { db } from '@/lib/db';
 import { handle, ok, err, requireIntParam, writeAudit } from '@/lib/apiResponse';
 import { requireApiAuth, requireApiAdmin, requireApiPermission } from '@/lib/apiAuth';
 import { updateAssetSchema } from '@/lib/schemas';
+import { resolveCustomerContract, assertLocationCustomer } from '@/lib/customerContract';
 
 type Ctx = { params?: Promise<Record<string, string>> };
 
 const ASSET_FIELDS = [
-  'type', 'model', 'serialNumber', 'assetTag', 'locationId',
-  'cpu', 'ramGb', 'storageType', 'storageGb', 'purchaseDate',
+  'type', 'brand', 'model', 'serialNumber', 'assetTag', 'locationId',
+  'customerId', 'contractId', 'cpu', 'ramGb', 'storageType', 'storageGb', 'purchaseDate',
 ] as const;
 
 // GET /api/assets/[id]
@@ -19,6 +20,8 @@ export const GET = handle(async (req: Request, ctx: Ctx | undefined) => {
     where: { id: id },
     include: {
       location:    true,
+      customer:    true,
+      contract:    true,
       pageCounters: { orderBy: { recordedAt: 'desc' }, take: 5 },
     },
   });
@@ -33,6 +36,7 @@ export const PUT = handle(async (req: Request, ctx: Ctx | undefined) => {
 
   const body = updateAssetSchema.parse(await req.json());
   const before = await db.asset.findUnique({ where: { id: id } });
+  if (!before) return err('Asset not found', 404);
 
   const data: any = {};
   for (const f of ASSET_FIELDS) {
@@ -43,10 +47,21 @@ export const PUT = handle(async (req: Request, ctx: Ctx | undefined) => {
   if (data.storageGb   !== undefined) data.storageGb   = data.storageGb   ? Number(data.storageGb)   : null;
   if (data.purchaseDate !== undefined) data.purchaseDate = data.purchaseDate ? new Date(data.purchaseDate) : null;
 
+  if (body.customerId !== undefined || body.contractId !== undefined) {
+    Object.assign(data, await resolveCustomerContract(
+      body.customerId !== undefined ? body.customerId : before.customerId,
+      body.contractId !== undefined ? body.contractId : before.contractId,
+    ));
+  }
+
+  const resolvedLocationId = data.locationId !== undefined ? data.locationId : before.locationId;
+  const resolvedCustomerId = data.customerId !== undefined ? data.customerId : before.customerId;
+  await assertLocationCustomer(resolvedLocationId, resolvedCustomerId ?? null);
+
   const asset = await db.asset.update({
     where: { id: id },
     data,
-    include: { location: true },
+    include: { location: true, customer: true, contract: true },
   });
 
   await writeAudit({

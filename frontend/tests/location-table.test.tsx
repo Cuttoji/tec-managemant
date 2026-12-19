@@ -27,6 +27,7 @@ function makeLocation(
     building: 'อาคาร A',
     floor: '3',
     mapImageUrl: null,
+    customerId: null,
     _count: { assets: 5 },
     ...overrides,
   };

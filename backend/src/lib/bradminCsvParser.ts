@@ -38,6 +38,16 @@ function sanitizeCell(raw: string | null): string | null {
   return s;
 }
 
+/** Read a numeric page count from a cell (strips thousand separators / units). */
+function readCount(raw: string | null): number | null {
+  const clean = sanitizeCell(raw);
+  if (clean == null) return null;
+  const digits = clean.replace(/[^0-9]/g, '');
+  if (digits === '') return null;
+  const n = Number(digits);
+  return Number.isNaN(n) ? null : n;
+}
+
 export function parseBrAdminCsv(csvText: string) {
   const lines = String(csvText).split(/\r?\n/).filter((l) => l.trim().length > 0);
   if (lines.length === 0) return { devices: [], parsed: null };
@@ -48,6 +58,8 @@ export function parseBrAdminCsv(csvText: string) {
 
   const iSerial   = idxOf('Serial Number');
   const iTotal    = idxOf('Total Page Count');
+  const iColor    = idxOf('Color Page Count');
+  const iMono     = idxOf('Monochrome Page Count');
   const iModel    = idxOf('Model Name');
   const iLocation = idxOf('Location');
   const iIP       = idxOf('IP Address');
@@ -56,18 +68,26 @@ export function parseBrAdminCsv(csvText: string) {
 
   const devices = lines.slice(1).map((line) => {
     const cols     = parseCSVLine(line);
-    const serial   = normalizeSerial(sanitizeCell(iSerial   >= 0 ? cols[iSerial]   ?? null : null));
-    const totalRaw = iTotal >= 0 ? cols[iTotal] ?? null : null;
-    const pages    = totalRaw ? Number(String(sanitizeCell(totalRaw)).replace(/[^0-9]/g, '')) : null;
+    const serial   = normalizeSerial(sanitizeCell(iSerial >= 0 ? cols[iSerial] ?? null : null));
+    const pages    = readCount(iTotal >= 0 ? cols[iTotal] ?? null : null);
+    // Colour fields exist only for colour-capable printers; monochrome devices
+    // report just `Total Page Count` (handled via the fallback below).
+    const colorRaw = iColor >= 0 ? cols[iColor] ?? null : null;
+    const monoRaw  = iMono  >= 0 ? cols[iMono]  ?? null : null;
+    const pagesColor = readCount(colorRaw);
+    const pagesBw    = readCount(monoRaw)
+      ?? (pagesColor != null && pages != null ? pages - pagesColor : pages);
     return {
       serial,
-      model:    iModel    >= 0 ? sanitizeCell(cols[iModel]    ?? null) : null,
-      location: iLocation >= 0 ? sanitizeCell(cols[iLocation] ?? null) : null,
-      ip:       iIP       >= 0 ? sanitizeCell(cols[iIP]       ?? null) : null,
-      node:     iNode     >= 0 ? sanitizeCell(cols[iNode]     ?? null) : null,
-      mac:      iMac      >= 0 ? sanitizeCell(cols[iMac]      ?? null) : null,
-      pages:    Number.isNaN(pages) ? null : pages,
-      raw:      cols,
+      model:      iModel    >= 0 ? sanitizeCell(cols[iModel]    ?? null) : null,
+      location:   iLocation >= 0 ? sanitizeCell(cols[iLocation] ?? null) : null,
+      ip:         iIP       >= 0 ? sanitizeCell(cols[iIP]       ?? null) : null,
+      node:       iNode     >= 0 ? sanitizeCell(cols[iNode]     ?? null) : null,
+      mac:        iMac      >= 0 ? sanitizeCell(cols[iMac]      ?? null) : null,
+      pages,
+      pagesColor,
+      pagesBw,
+      raw:        cols,
     };
   });
 

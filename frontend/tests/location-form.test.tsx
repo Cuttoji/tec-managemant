@@ -27,7 +27,7 @@ describe('LocationForm', () => {
     // handleSubmit ส่ง (values, event) — ตรวจเฉพาะค่าแรก
     await waitFor(() =>
       expect(onSubmit).toHaveBeenCalledWith(
-        { name: 'ห้องปฏิบัติการ A' },
+        { name: 'ห้องปฏิบัติการ A', customerId: null },
         expect.anything(),
       ),
     );

@@ -35,6 +35,9 @@ model User {
   approvedAssets  Asset[]          @relation("ApprovedBy")
   rejectedAssets  Asset[]          @relation("RejectedBy")
   apiTokens       ApiToken[]
+  stockLocation   StockLocation?
+  stockMovements  StockMovement[]
+  claimRecords    ClaimRecord[]
 }
 
 // ─── API token (machine-to-machine) ───────────────────────────────────────────
@@ -73,10 +76,82 @@ model Location {
   name        String
   building    String?
   floor       String?
-  mapImageUrl String?  // Cloud Storage URL
+  mapImageUrl String?  @db.Text    // filesystem path or public URL
+  customerId  Int?
+  customer    Customer? @relation(fields: [customerId], references: [id], onDelete: Restrict)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   assets      Asset[]
+
+  @@index([customerId])
+}
+
+// ─── Customer & Contract ─────────────────────────────────────────────────────
+
+model Customer {
+  id          Int      @id @default(autoincrement())
+  name        String
+  contactName String?
+  phone       String?
+  email       String?
+  isActive    Boolean  @default(true)
+  notes       String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  contracts Contract[]
+  assets    Asset[]
+  locations Location[]
+
+  @@index([name])
+  @@index([isActive])
+}
+
+model Contract {
+  id            Int       @id @default(autoincrement())
+  customerId    Int
+  customer      Customer  @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  name          String
+  startDate     DateTime
+  endDate       DateTime?
+  description   String?   @db.Text
+  contractedQty Int?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  assets        Asset[]
+
+  rates          ContractRate[]
+  billingPeriods BillingPeriod[]
+
+  @@index([customerId])
+  @@index([startDate, endDate])
+}
+
+model ContractRate {
+  id                Int       @id @default(autoincrement())
+  contractId        Int
+  contract          Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  pricePerPageBw    Decimal   @db.Decimal(12, 4)
+  pricePerPageColor Decimal   @db.Decimal(12, 4)
+  effectiveFrom     DateTime
+  effectiveTo       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([contractId, effectiveFrom])
+}
+
+model BillingPeriod {
+  id         Int      @id @default(autoincrement())
+  contractId Int
+  contract   Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  label      String
+  startDate  DateTime
+  endDate    DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([contractId, startDate])
 }
 
 // ─── Asset ────────────────────────────────────────────────────────────────────
@@ -89,11 +164,18 @@ model Asset {
   model        String?
   locationId   Int?
   location     Location? @relation(fields: [locationId], references: [id])
+  customerId   Int?
+  customer     Customer? @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  contractId   Int?
+  contract     Contract? @relation(fields: [contractId], references: [id], onDelete: Restrict)
 
   // Status flags
   isActive    Boolean  @default(true)
   needsReview Boolean  @default(false)
   retiredAt   DateTime?
+
+  // Brand — migrated from MaintenanceLog.brand (Phase 0.3)
+  brand        String?   @db.VarChar(200)
 
   // Approval workflow
   approvedBy     Int?
@@ -125,6 +207,8 @@ model Asset {
 
   @@index([type, isActive])
   @@index([locationId])
+  @@index([customerId])
+  @@index([contractId])
   @@index([needsReview])
 }
 
@@ -132,7 +216,7 @@ model AssetImage {
   id        Int      @id @default(autoincrement())
   assetId   Int
   asset     Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
-  url       String   @db.Text // Cloud Storage URL
+  url       String   @db.LongText // URL or base64 data URI
   caption   String?
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
@@ -141,12 +225,16 @@ model AssetImage {
 }
 
 model PageCounterLog {
-  id         Int      @id @default(autoincrement())
-  assetId    Int
-  asset      Asset    @relation(fields: [assetId], references: [id])
-  total      Int
-  source     String   @default("MANUAL") // "MANUAL" | "BRADMIN_IMPORT"
-  recordedAt DateTime @default(now())
+  id            Int             @id @default(autoincrement())
+  assetId       Int
+  asset         Asset           @relation(fields: [assetId], references: [id])
+  total         Int
+  totalBw       Int? // monochrome pages; legacy rows backfilled to `total`
+  totalColor    Int? // colour pages; legacy rows backfilled to 0
+  maintenanceId Int?
+  maintenance   MaintenanceLog? @relation(fields: [maintenanceId], references: [id], onDelete: SetNull)
+  source        String          @default("MANUAL") // "MANUAL" | "BRADMIN_IMPORT" | "JOB"
+  recordedAt    DateTime        @default(now())
 
   @@index([assetId, recordedAt])
 }
@@ -166,9 +254,11 @@ model MaintenanceLog {
 
   // Content
   issueDetails  String    @db.Text
+  requesterName String?
+  requesterContact String?
   symptom       String?   @db.Text
   repairDetails String?   @db.Text
-  brand         String?
+  cost          Decimal?  @db.Decimal(12, 2)
   reviewNotes   String?   @db.Text
   status        String            @default("OPEN") // OPEN | IN_PROGRESS | COMPLETED | REVIEWED
 
@@ -190,12 +280,26 @@ model MaintenanceLog {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  components ComponentLog[]
+  components   ComponentLog[]
+  images       MaintenanceImage[]
+  pageCounters PageCounterLog[]
+  stockMovements StockMovement[]
 
   @@index([status])
   @@index([assetId, status])
   @@index([technicianId, status])
   @@index([createdAt])
+}
+
+model MaintenanceImage {
+  id            Int            @id @default(autoincrement())
+  maintenanceId Int
+  maintenance   MaintenanceLog @relation(fields: [maintenanceId], references: [id], onDelete: Cascade)
+  url           String         @db.LongText
+  caption       String?
+  createdAt     DateTime       @default(now())
+
+  @@index([maintenanceId])
 }
 
 model ComponentLog {
@@ -209,13 +313,132 @@ model ComponentLog {
   @@index([maintenanceId])
 }
 
+// ─── Stock (Phase 3) ──────────────────────────────────────────────────────────
+// PartKind: PART | CONSUMABLE   StockLocationType: CENTRAL | TECHNICIAN
+// StockMovementType: RECEIVE | TRANSFER_OUT | TRANSFER_IN | ADJUST | JOB_USE |
+//                    JOB_RETURN | CLAIM_RECEIVE
+// ClaimStatus: PENDING | RECEIVED | REJECTED
+
+model Part {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique
+  name      String
+  kind      String   // PART | CONSUMABLE
+  unit      String   @default("ชิ้น")
+  minQty    Int?     // minimum level — central warehouse only
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  balances  StockBalance[]
+  lots      StockLot[]
+  movements StockMovement[]
+  claims    ClaimRecord[]
+
+  @@index([kind, isActive])
+}
+
+model StockLocation {
+  id        Int      @id @default(autoincrement())
+  name      String
+  type      String   // CENTRAL | TECHNICIAN
+  userId    Int?     @unique // technician's own location (one per user)
+  user      User?    @relation(fields: [userId], references: [id])
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  balances  StockBalance[]
+  lots      StockLot[]
+  movements StockMovement[]
+
+  @@index([type, isActive])
+}
+
+model StockBalance {
+  id         Int           @id @default(autoincrement())
+  partId     Int
+  part       Part          @relation(fields: [partId], references: [id], onDelete: Restrict)
+  locationId Int
+  location   StockLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  qty        Int           @default(0)
+  updatedAt  DateTime      @updatedAt
+
+  @@unique([partId, locationId])
+  @@index([locationId])
+}
+
+model StockLot {
+  id           Int           @id @default(autoincrement())
+  partId       Int
+  part         Part          @relation(fields: [partId], references: [id], onDelete: Restrict)
+  locationId   Int
+  location     StockLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  receivedAt   DateTime      @default(now())
+  qtyRemaining Int
+  unitCost     Decimal       @db.Decimal(12, 2)
+  sourceLotId  Int? // lot this was split from (transfer to a technician)
+  sourceLot    StockLot?     @relation("LotSplit", fields: [sourceLotId], references: [id])
+  splitLots    StockLot[]    @relation("LotSplit")
+  movements    StockMovement[]
+  createdAt    DateTime      @default(now())
+
+  @@index([partId, locationId, receivedAt])
+  @@index([sourceLotId])
+}
+
+model StockMovement {
+  id              Int             @id @default(autoincrement())
+  type            String // RECEIVE | TRANSFER_OUT | TRANSFER_IN | ADJUST | JOB_USE | JOB_RETURN | CLAIM_RECEIVE
+  partId          Int
+  part            Part            @relation(fields: [partId], references: [id], onDelete: Restrict)
+  locationId      Int
+  location        StockLocation   @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  qty             Int // signed change to the location balance (+in / −out)
+  balanceAfter    Int // location balance after this movement
+  unitCost        Decimal?        @db.Decimal(12, 2)
+  lotId           Int?
+  lot             StockLot?       @relation(fields: [lotId], references: [id])
+  maintenanceId   Int?
+  maintenance     MaintenanceLog? @relation(fields: [maintenanceId], references: [id], onDelete: SetNull)
+  transferGroupId String? // pairs TRANSFER_OUT / TRANSFER_IN
+  reason          String?         @db.Text
+  createdBy       Int
+  createdByUser   User            @relation(fields: [createdBy], references: [id])
+  createdAt       DateTime        @default(now())
+
+  @@index([partId, createdAt])
+  @@index([locationId, createdAt])
+  @@index([transferGroupId])
+}
+
+model ClaimRecord {
+  id            Int           @id @default(autoincrement())
+  claimNo       String
+  supplierName  String
+  partId        Int
+  part          Part          @relation(fields: [partId], references: [id], onDelete: Restrict)
+  qty           Int
+  sentAt        DateTime
+  receivedAt    DateTime?
+  status        String        @default("PENDING") // PENDING | RECEIVED | REJECTED
+  note          String?       @db.Text
+  createdBy     Int
+  createdByUser User          @relation(fields: [createdBy], references: [id])
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([status])
+  @@index([partId])
+}
+
 // ─── Import / Audit ───────────────────────────────────────────────────────────
 
 model ImportLog {
   id             Int      @id @default(autoincrement())
   filename       String
   filePath       String?
-  parsed         String?  @db.Text // JSON stored as string
+  parsed         String?  @db.LongText // JSON stored as string
   unmatchedCount Int      @default(0)
   createdBy      Int?
   createdByUser  User?    @relation(fields: [createdBy], references: [id])

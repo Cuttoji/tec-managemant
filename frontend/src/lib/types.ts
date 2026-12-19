@@ -19,7 +19,10 @@ export type Permission =
   | 'asset:retire'
   | 'location:manage'
   | 'user:manage'
-  | 'import:run';
+  | 'customer:manage'
+  | 'import:run'
+  | 'stock:view'
+  | 'stock:manage';
 
 // ─── Auth / Session ───────────────────────────────────────────────────────────
 
@@ -63,6 +66,8 @@ export interface Location {
   building: string | null;
   floor: string | null;
   mapImageUrl: string | null;
+  customerId: number | null;
+  customer?: Pick<Customer, 'id' | 'name'> | null;
 }
 
 /** Location + จำนวนครุภัณฑ์ (GET /api/locations คืน `_count.assets`) */
@@ -75,8 +80,11 @@ export interface Asset {
   assetTag: string | null;
   serialNumber: string | null;
   type: AssetType;
+  brand: string | null;
   model: string | null;
   locationId: number | null;
+  customerId: number | null;
+  contractId: number | null;
   cpu: string | null;
   ramGb: number | null;
   storageType: string | null;
@@ -93,6 +101,52 @@ export interface Asset {
   updatedAt?: string;
   /** relation — มีเมื่อ endpoint include location */
   location?: Location | null;
+  customer?: Pick<Customer, 'id' | 'name'> | null;
+  contract?: Pick<Contract, 'id' | 'name' | 'customerId'> | null;
+}
+
+export interface Customer {
+  id: number;
+  name: string;
+  contactName: string | null;
+  phone: string | null;
+  email: string | null;
+  isActive: boolean;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CustomerWithCounts extends Customer {
+  _count: { assets: number; contracts: number; locations: number };
+}
+
+export interface Contract {
+  id: number;
+  customerId: number;
+  name: string;
+  startDate: string;
+  endDate: string | null;
+  description: string | null;
+  /** จำนวนเครื่องตามสัญญา (อาจไม่มีข้อมูล = null) */
+  contractedQty: number | null;
+  createdAt: string;
+  updatedAt: string;
+  customer?: Pick<Customer, 'id' | 'name' | 'isActive'>;
+  _count?: { assets: number };
+}
+
+/** ราคาต่อแผ่นของสัญญา (GET/POST/PATCH /api/contracts/[id]/rates) */
+export interface ContractRate {
+  id: number;
+  contractId: number;
+  /** ราคามาเป็น string จาก backend */
+  pricePerPageBw: string;
+  pricePerPageColor: string;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 /** บันทึกจำนวนหน้าของเครื่องพิมพ์ (GET /api/assets/[id] → pageCounters) */
@@ -100,6 +154,11 @@ export interface PageCounter {
   id: number;
   assetId: number;
   total: number;
+  /** จำนวนหน้าขาวดำ (null สำหรับข้อมูลเก่าที่ยังไม่แยก) */
+  totalBw: number | null;
+  /** จำนวนหน้าสี (null สำหรับข้อมูลเก่าที่ยังไม่แยก) */
+  totalColor: number | null;
+  maintenanceId: number | null;
   source: string;
   recordedAt: string;
 }
@@ -126,9 +185,11 @@ export interface MaintenanceLog {
   reviewedBy: number | null;
   status: MaintenanceStatus;
   issueDetails: string | null;
+  requesterName: string | null;
+  requesterContact: string | null;
   symptom: string | null;
   repairDetails: string | null;
-  brand: string | null;
+  cost: string | null;
   reviewNotes: string | null;
   usedLoaner: boolean;
   loanerAssetId: number | null;
@@ -152,6 +213,26 @@ export interface ComponentLog {
   pageAtReplacement: number | null;
 }
 
+export interface MaintenanceImage {
+  id: number;
+  maintenanceId: number;
+  url: string;
+  caption: string | null;
+  createdAt: string;
+}
+
+export interface MaintenanceHistoryEntry {
+  id: number;
+  userId: number | null;
+  action: string;
+  targetType: string;
+  targetId: number;
+  before: string | null;
+  after: string | null;
+  createdAt: string;
+  user: Pick<SummaryUser, 'id' | 'name' | 'email' | 'role'> | null;
+}
+
 /** Maintenance log + relations ที่ GET /api/maintenance/[id] คืนมา (MAINTENANCE_INCLUDE_FULL) */
 export interface MaintenanceFull extends MaintenanceLog {
   asset: (Asset & { location: Location | null }) | null;
@@ -160,6 +241,7 @@ export interface MaintenanceFull extends MaintenanceLog {
   reviewer: SummaryUser | null;
   loanerAsset: Pick<Asset, 'id' | 'assetTag' | 'serialNumber' | 'model'> | null;
   components: ComponentLog[];
+  images?: MaintenanceImage[];
 }
 
 export interface User {
@@ -207,6 +289,111 @@ export interface MaintenanceStats {
   inProgress: number;
   completed: number;
   reviewed: number;
+}
+
+// ─── Stock (Phase 3) ──────────────────────────────────────────────────────────
+
+export type PartKind = 'PART' | 'CONSUMABLE';
+export type StockLocationType = 'CENTRAL' | 'TECHNICIAN';
+export type StockMovementType =
+  | 'RECEIVE'
+  | 'TRANSFER_OUT'
+  | 'TRANSFER_IN'
+  | 'ADJUST'
+  | 'JOB_USE'
+  | 'JOB_RETURN'
+  | 'CLAIM_RECEIVE';
+export type ClaimStatus = 'PENDING' | 'RECEIVED' | 'REJECTED';
+
+export interface Part {
+  id: number;
+  code: string;
+  name: string;
+  kind: PartKind;
+  unit: string;
+  minQty: number | null;
+  isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+/** ผู้ใช้แบบสรุปที่ผูกกับที่เก็บของช่าง */
+export interface StockLocationUser {
+  id: number;
+  name: string;
+  email: string;
+}
+
+export interface StockLocation {
+  id: number;
+  name: string;
+  type: StockLocationType;
+  userId: number | null;
+  isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+  user?: StockLocationUser | null;
+}
+
+/** ยอดคงเหลือแยกที่เก็บ (GET /api/stock/balances) */
+export interface StockBalance {
+  id: number;
+  partId: number;
+  locationId: number;
+  qty: number;
+  updatedAt: string;
+  part: Pick<Part, 'id' | 'code' | 'name' | 'kind' | 'unit' | 'minQty'>;
+  location: Pick<StockLocation, 'id' | 'name' | 'type'>;
+  /** qty <= part.minQty (คำนวณฝั่ง backend) */
+  isLow: boolean;
+}
+
+/** สมุดเคลื่อนไหวสต็อก (GET /api/stock/movements) */
+export interface StockMovement {
+  id: number;
+  type: StockMovementType;
+  partId: number;
+  locationId: number;
+  /** signed change (+เข้า / −ออก) */
+  qty: number;
+  balanceAfter: number;
+  unitCost: string | null;
+  lotId: number | null;
+  maintenanceId: number | null;
+  transferGroupId: string | null;
+  reason: string | null;
+  createdBy: number;
+  createdAt: string;
+  part: Pick<Part, 'id' | 'code' | 'name' | 'kind' | 'unit'>;
+  location: Pick<StockLocation, 'id' | 'name' | 'type'>;
+  createdByUser: StockLocationUser;
+}
+
+/** รายการคลังกลางที่ต่ำกว่าเกณฑ์ (GET /api/stock/low) */
+export interface LowStockItem {
+  partId: number;
+  qty: number;
+  minQty: number;
+  shortfall: number;
+  part: Pick<Part, 'id' | 'code' | 'name' | 'kind' | 'unit' | 'minQty'>;
+}
+
+/** บันทึกการเคลม (GET/POST /api/claims) */
+export interface ClaimRecord {
+  id: number;
+  claimNo: string;
+  supplierName: string;
+  partId: number;
+  qty: number;
+  sentAt: string;
+  receivedAt: string | null;
+  status: ClaimStatus;
+  note: string | null;
+  createdBy: number;
+  createdAt: string;
+  updatedAt?: string;
+  part: Pick<Part, 'id' | 'code' | 'name' | 'kind' | 'unit'>;
+  createdByUser: StockLocationUser;
 }
 
 // ─── Query params ─────────────────────────────────────────────────────────────

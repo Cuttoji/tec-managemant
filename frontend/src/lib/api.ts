@@ -161,7 +161,7 @@ export const swrFetcher = <T>(url: string): Promise<T> => api.get<T>(url);
 
 // ─── Auth endpoints (§5) — ไม่ใช้ next-auth, เรียกเองผ่าน fetch client ─────────
 
-/** ถ้า Auth.js ตอบ url ที่ชี้คนละ origin (เช่น :3002) ถือเป็นบั๊ก config AUTH_URL */
+/** ถ้า Auth.js ตอบ url ที่ชี้คนละ origin (เช่น :3001) ถือเป็นบั๊ก config AUTH_URL */
 function assertSameOriginUrl(rawUrl: string): void {
   if (typeof window === 'undefined') return;
   try {

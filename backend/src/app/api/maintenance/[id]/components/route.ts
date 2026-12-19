@@ -1,5 +1,5 @@
 import { db } from '@/lib/db';
-import { handle, ok, err, requireIntParam } from '@/lib/apiResponse';
+import { handle, ok, err, requireIntParam, writeAudit } from '@/lib/apiResponse';
 import { requireApiAuth, requireApiPermission } from '@/lib/apiAuth';
 import { addComponentSchema } from '@/lib/schemas';
 
@@ -19,7 +19,7 @@ export const GET = handle(async (req: Request, ctx: Ctx | undefined) => {
 
 // POST /api/maintenance/[id]/components
 export const POST = handle(async (req: Request, ctx: Ctx | undefined) => {
-  await requireApiPermission('maintenance:edit', req);
+  const { user } = await requireApiPermission('maintenance:edit', req);
   const id = await requireIntParam(ctx);
 
   const body = addComponentSchema.parse(await req.json());
@@ -29,6 +29,16 @@ export const POST = handle(async (req: Request, ctx: Ctx | undefined) => {
 
   const component = await db.componentLog.create({
     data: { maintenanceId: id, part: body.part.trim(), quantity: body.quantity },
+  });
+
+  await writeAudit({
+    userId: Number(user.id),
+    action: 'maintenance.component.add',
+    targetType: 'MaintenanceLog',
+    targetId: id,
+    after: component,
+    ip: req.headers.get('x-forwarded-for'),
+    userAgent: req.headers.get('user-agent'),
   });
 
   return ok(component, 201);

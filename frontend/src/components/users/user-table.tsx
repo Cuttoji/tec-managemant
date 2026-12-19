@@ -27,6 +27,8 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'location:manage': 'จัดการสถานที่',
   'user:manage': 'จัดการผู้ใช้',
   'import:run': 'นำเข้า BRAdmin',
+  'stock:view': 'ดูข้อมูลสต็อก',
+  'stock:manage': 'จัดการสต็อก (รับเข้า/โอน/ปรับยอด/เคลม)',
 };
 
 export function permissionLabel(permission: string): string {

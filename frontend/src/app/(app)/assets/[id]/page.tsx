@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 
 import { AssetForm, toAssetFormValues } from '@/components/assets/asset-form';
 import { ASSET_TYPE_LABELS } from '@/components/assets/asset-table';
+import { PageCounterPanel } from '@/components/assets/page-counter-panel';
 import { EmptyState, ErrorState, LoadingState } from '@/components/shared/states';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -84,6 +85,7 @@ export default function AssetDetailPage() {
   const infoRows: { label: string; value: React.ReactNode }[] = [
     { label: 'รหัสครุภัณฑ์', value: asset.assetTag ?? '—' },
     { label: 'ประเภท', value: ASSET_TYPE_LABELS[asset.type] ?? asset.type },
+    { label: 'ยี่ห้อ', value: asset.brand ?? '—' },
     { label: 'รุ่น', value: asset.model ?? '—' },
     { label: 'Serial Number', value: asset.serialNumber ?? '—' },
     { label: 'ที่ตั้ง', value: asset.location?.name ?? '—' },
@@ -98,8 +100,6 @@ export default function AssetDetailPage() {
     { label: 'ปฏิเสธเมื่อ', value: formatDate(asset.rejectedAt) },
     { label: 'ปลดระวางเมื่อ', value: formatDate(asset.retiredAt) },
   ];
-
-  const pageCounters = asset.pageCounters ?? [];
 
   return (
     <div data-testid="asset-detail-page" className="space-y-6">
@@ -180,30 +180,7 @@ export default function AssetDetailPage() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>ประวัติจำนวนหน้า (ล่าสุด)</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {pageCounters.length === 0 ? (
-            <p className="text-sm text-muted-foreground">ยังไม่มีข้อมูลจำนวนหน้า</p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {pageCounters.map((counter) => (
-                <li
-                  key={counter.id}
-                  className="flex items-center justify-between py-2 text-sm"
-                >
-                  <span className="text-muted-foreground">
-                    {formatDate(counter.recordedAt)}
-                  </span>
-                  <span className="font-medium">{counter.total.toLocaleString('th-TH')} หน้า</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+      <PageCounterPanel assetId={asset.id} />
 
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent className="max-h-[90vh] w-[calc(100vw-2rem)] max-w-2xl overflow-y-auto">

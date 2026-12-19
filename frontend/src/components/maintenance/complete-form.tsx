@@ -94,8 +94,8 @@ export function CompleteForm({
       repairDetails: '',
       symptom: '',
       partReplacedAt: '',
-      brand: '',
       totalPageAtRepair: '',
+      cost: '',
       usedLoaner: false,
       loanerAssetId: '',
       loanerPageStart: '',
@@ -134,11 +134,6 @@ export function CompleteForm({
           <FieldError message={errors.symptom?.message} />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="maintenance-brand">ยี่ห้อ</Label>
-          <Input id="maintenance-brand" {...register('brand')} />
-          <FieldError message={errors.brand?.message} />
-        </div>
-        <div className="space-y-1.5">
           <Label htmlFor="maintenance-part-replaced-at">วันที่เปลี่ยนอะไหล่</Label>
           <Input id="maintenance-part-replaced-at" type="date" {...register('partReplacedAt')} />
           <FieldError message={errors.partReplacedAt?.message} />
@@ -147,6 +142,11 @@ export function CompleteForm({
           <Label htmlFor="maintenance-total-page">จำนวนหน้ารวมตอนซ่อม</Label>
           <Input id="maintenance-total-page" type="number" min={0} {...register('totalPageAtRepair')} />
           <FieldError message={errors.totalPageAtRepair?.message} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="maintenance-cost">ค่าใช้จ่าย (บาท)</Label>
+          <Input id="maintenance-cost" type="number" min={0} max={9999999999.99} step="0.01" {...register('cost')} />
+          <FieldError message={errors.cost?.message} />
         </div>
       </div>
 
@@ -188,8 +188,8 @@ function toEditValues(log: MaintenanceFull): MaintenanceEditValues {
   return {
     symptom: log.symptom ?? '',
     partReplacedAt: log.partReplacedAt ? log.partReplacedAt.slice(0, 10) : '',
-    brand: log.brand ?? '',
     totalPageAtRepair: log.totalPageAtRepair ?? '',
+    cost: log.cost ?? '',
     usedLoaner: log.usedLoaner,
     loanerAssetId: log.loanerAssetId ?? '',
     loanerPageStart: log.loanerPageStart ?? '',
@@ -255,11 +255,6 @@ export function EditDetailsForm({
           <FieldError message={errors.symptom?.message} />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="maintenance-edit-brand">ยี่ห้อ</Label>
-          <Input id="maintenance-edit-brand" {...register('brand')} />
-          <FieldError message={errors.brand?.message} />
-        </div>
-        <div className="space-y-1.5">
           <Label htmlFor="maintenance-edit-part-replaced-at">วันที่เปลี่ยนอะไหล่</Label>
           <Input id="maintenance-edit-part-replaced-at" type="date" {...register('partReplacedAt')} />
           <FieldError message={errors.partReplacedAt?.message} />
@@ -269,6 +264,13 @@ export function EditDetailsForm({
           <Input id="maintenance-edit-total-page" type="number" min={0} {...register('totalPageAtRepair')} />
           <FieldError message={errors.totalPageAtRepair?.message} />
         </div>
+        {log.status === 'COMPLETED' ? (
+          <div className="space-y-1.5">
+            <Label htmlFor="maintenance-edit-cost">ค่าใช้จ่าย (บาท)</Label>
+            <Input id="maintenance-edit-cost" type="number" min={0} max={9999999999.99} step="0.01" {...register('cost')} />
+            <FieldError message={errors.cost?.message} />
+          </div>
+        ) : null}
       </div>
 
       <label className="flex cursor-pointer items-center gap-2 text-sm">

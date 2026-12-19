@@ -12,6 +12,9 @@ export const POST = handle(async (req: Request, ctx: Ctx | undefined) => {
   const id = await requireIntParam(ctx);
 
   const body = completeMaintenanceSchema.parse(await req.json());
+  if (body.cost !== undefined) {
+    await requireApiPermission('maintenance:edit', req);
+  }
 
   if (body.usedLoaner && !body.loanerAssetId) {
     return err('loanerAssetId required when usedLoaner is true', 400);
@@ -30,16 +33,16 @@ export const POST = handle(async (req: Request, ctx: Ctx | undefined) => {
 
   const before = await db.maintenanceLog.findUnique({
     where: { id: id },
-    select: { status: true, repairDetails: true },
+    select: { status: true, repairDetails: true, cost: true },
   });
 
   const result = await db.maintenanceLog.updateMany({
     where: { id: id, status: 'IN_PROGRESS', technicianId: Number(user.id) },
     data: {
       repairDetails:     body.repairDetails,
+      cost:              body.cost ?? null,
       symptom:           body.symptom           ?? null,
       partReplacedAt:    body.partReplacedAt     ? new Date(body.partReplacedAt) : null,
-      brand:             body.brand              ?? null,
       totalPageAtRepair: body.totalPageAtRepair  ?? null,
       usedLoaner:        body.usedLoaner         ?? false,
       loanerAssetId:     body.loanerAssetId      ?? null,

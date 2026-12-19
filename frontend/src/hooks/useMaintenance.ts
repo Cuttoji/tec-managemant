@@ -5,6 +5,8 @@ import { api } from '@/lib/api';
 import type {
   ComponentLog,
   ListParams,
+  MaintenanceHistoryEntry,
+  MaintenanceImage,
   MaintenanceFull,
   MaintenanceLog,
   Paginated,
@@ -28,6 +30,14 @@ export function useMaintenance(params: ListParams = {}) {
 export function useMaintenanceDetail(id: number | string | undefined) {
   const key = id != null ? `/api/maintenance/${id}` : null;
   return useSWR<MaintenanceFull>(key, (url: string) => api.get<MaintenanceFull>(url));
+}
+
+/** GET /api/maintenance/[id]/history */
+export function useMaintenanceHistory(id: number | string | undefined) {
+  const key = id != null ? `/api/maintenance/${id}/history` : null;
+  return useSWR<{ items: MaintenanceHistoryEntry[] }>(key, (url: string) =>
+    api.get<{ items: MaintenanceHistoryEntry[] }>(url),
+  );
 }
 
 /** GET /api/maintenance/[id]/components */
@@ -71,7 +81,25 @@ export function updateMaintenanceDetails(
   id: number | string,
   input: Partial<MaintenanceEditInput>,
 ): Promise<MaintenanceFull> {
-  return api.put<MaintenanceFull>(`/api/maintenance/${id}`, input);
+  return api.patch<MaintenanceFull>(`/api/maintenance/${id}`, input);
+}
+
+/** POST /api/maintenance/[id]/images (permission: maintenance:edit) */
+export function addMaintenanceImage(
+  id: number | string,
+  input: { imageData: string; caption?: string },
+): Promise<MaintenanceImage> {
+  return api.post<MaintenanceImage>(`/api/maintenance/${id}/images`, input);
+}
+
+/** DELETE /api/maintenance/[id]/images?imageId=... (permission: maintenance:edit) */
+export function deleteMaintenanceImage(
+  id: number | string,
+  imageId: number,
+): Promise<{ deleted: boolean }> {
+  return api.delete<{ deleted: boolean }>(
+    `/api/maintenance/${id}/images?imageId=${imageId}`,
+  );
 }
 
 /** POST /api/maintenance/[id]/components (permission: maintenance:edit) */

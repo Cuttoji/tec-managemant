@@ -1,12 +1,16 @@
 import {
+  Boxes,
+  Building2,
+  ClipboardList,
+  FileText,
   KeyRound,
   LayoutDashboard,
   MapPin,
   Package,
   Upload,
   Users,
+  Warehouse,
   Wrench,
-  FileText,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -31,7 +35,30 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Wrench,
     testId: 'nav-maintenance',
   },
+  {
+    href: '/parts',
+    label: 'วัสดุ/อะไหล่',
+    icon: Boxes,
+    permission: 'stock:view',
+    testId: 'nav-parts',
+  },
+  {
+    href: '/stock',
+    label: 'สต็อก',
+    icon: Warehouse,
+    permission: 'stock:view',
+    testId: 'nav-stock',
+  },
+  {
+    href: '/claims',
+    label: 'เคลม',
+    icon: ClipboardList,
+    permission: 'stock:view',
+    testId: 'nav-claims',
+  },
   { href: '/locations', label: 'สถานที่', icon: MapPin, testId: 'nav-locations' },
+  { href: '/customers', label: 'ลูกค้า', icon: Building2, testId: 'nav-customers' },
+  { href: '/contracts', label: 'สัญญา', icon: FileText, testId: 'nav-contracts' },
   { href: '/users', label: 'ผู้ใช้งาน', icon: Users, role: 'ADMIN', testId: 'nav-users' },
   {
     href: '/import',

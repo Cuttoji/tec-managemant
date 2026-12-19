@@ -1,10 +1,10 @@
 # FRONTEND_SPEC.md — Tec Manage (Frontend · เฟสถัดไป)
 
 > เอกสารสัญญา/แผนของงาน **frontend (UI)** — เจ้าของไฟล์: **Planner**
-> อัปเดตล่าสุด: 2026-12-07
+> อัปเดตล่าสุด: 2026-12-19
 > เอกสารที่เกี่ยวข้อง: [SPEC.md](SPEC.md) (สัญญา API §6 + RBAC §7), [HANDOFF.md](HANDOFF.md), [backend/AGENTS.md](backend/AGENTS.md)
 >
-> **สถานะ**: **M4 + M5 เสร็จแล้ว (2026-12-07)** — เฟส frontend ครบทุก milestone (ดูผลตรวจใน §22 และ §23)
+> **สถานะ**: **M4 + M5 เสร็จแล้ว (2026-12-07)** — เฟส frontend ครบทุก milestone (ดูผลตรวจใน §22 และ §23); ต่อด้วย **M6 (Customers + Contracts, §25)**, **Phase 2 (เลขหน้าและนำเข้า BRAdmin, §26)** และ **Phase 3 (สต็อก + เคลม, §27)**
 > **หลักการ**: อ้างจากสัญญา API จริงใน [SPEC.md](SPEC.md) เท่านั้น, **ไม่แก้โค้ด backend** ในเฟสนี้ (แต่ต้องตั้งค่า env `AUTH_URL` ฝั่ง backend — ดู §5 และ §12)
 
 ---
@@ -30,17 +30,17 @@
 ```mermaid
 flowchart LR
   B["Browser<br/>พนักงาน (admin/ช่าง)"] -->|relative /api/*| FE["Next.js frontend :3000<br/>rewrites"]
-  FE -->|BACKEND_URL| BE["Next.js backend :3002<br/>api/**"]
-  BE --> DB[("MySQL :3307")]
+  FE -->|BACKEND_URL| BE["Next.js backend :3001<br/>api/**"]
+  BE --> DB[("MySQL :3002")]
   B -.->|cookie HttpOnly SameSite=Lax| FE
 ```
 
-- `frontend/` รันพอร์ต **3000** (backend = **3002**)
+- `frontend/` รันพอร์ต **3000** (backend = **3001**)
 - เบราว์เซอร์เรียก `/api/*` แบบ **relative** → `next.config` ทำ rewrites ไป backend ผ่าน env `BACKEND_URL` (**ห้าม hardcode ที่อยู่**)
 
 ```ts
 // frontend/next.config.ts  (แนวทาง)
-const backendUrl = process.env.BACKEND_URL ?? 'http://127.0.0.1:3002';
+const backendUrl = process.env.BACKEND_URL ?? 'http://127.0.0.1:3001';
 async rewrites() {
   return [{ source: '/api/:path*', destination: `${backendUrl}/api/:path*` }];
 }
@@ -52,7 +52,7 @@ async rewrites() {
 - backend รับเฉพาะเครือข่ายภายใน (ตามนโยบายความปลอดภัย)
 
 > **ข้อกำหนดฝั่ง backend (config — ไม่ใช่การแก้โค้ด)**: ต้องตั้ง env **`AUTH_URL="http://localhost:3000"`** (origin ของ frontend) และคง `trustHost: true` ([auth.ts](backend/src/lib/auth.ts#L52))
-> เหตุผล: rewrite ทำให้ backend เห็น `Host` เป็น `:3002` — ถ้าไม่ตั้ง `AUTH_URL` จะทำให้ `callbackUrl`/redirect และการคำนวณ cookie flags อ้าง `:3002` → **ที่อยู่ backend หลุดถึงเบราว์เซอร์** และ cookie อาจตั้งผิด
+> เหตุผล: rewrite ทำให้ backend เห็น `Host` เป็น `:3001` — ถ้าไม่ตั้ง `AUTH_URL` จะทำให้ `callbackUrl`/redirect และการคำนวณ cookie flags อ้าง `:3001` → **ที่อยู่ backend หลุดถึงเบราว์เซอร์** และ cookie อาจตั้งผิด
 
 ## 4. Stack
 
@@ -77,11 +77,11 @@ async rewrites() {
 | ออกจากระบบ | `POST /api/auth/signout` | ต้องมี csrfToken **+ `X-Auth-Return-Redirect: 1`** |
 | สมัคร | `POST /api/auth/register` | **บังคับ role = TECHNICIAN** เสมอ (ตาม [SPEC.md](SPEC.md) §6.2) — ดูนโยบายการเปิด/ปิดหน้าสมัครใน §17 |
 
-- **ต้องมี `AUTH_URL` ฝั่ง backend** ชี้ origin ของ frontend (ดู §3) — ถ้าไม่ตั้ง callbackUrl/redirect จะชี้ `:3002` และที่อยู่ backend หลุดถึงเบราว์เซอร์
+- **ต้องมี `AUTH_URL` ฝั่ง backend** ชี้ origin ของ frontend (ดู §3) — ถ้าไม่ตั้ง callbackUrl/redirect จะชี้ `:3001` และที่อยู่ backend หลุดถึงเบราว์เซอร์
 - **`lib/api.ts` ต้องเรียก auth แบบ XHR ไม่ให้เบราว์เซอร์ตาม redirect อัตโนมัติ**:
   - ส่ง header **`X-Auth-Return-Redirect: 1`** ที่ `POST /api/auth/callback/credentials` (และ signout) → ได้ JSON `{ url }` แทน `302`
   - ถ้าไม่ใช้ header นี้ ให้ใช้ `redirect: 'manual'` แล้วอ่าน `Location` เอง
-  - **ห้ามให้เกิดการนำทางไป `:3002`** — ถ้าเจอ `Location`/`url` ชี้ `:3002` ให้ถือเป็นบั๊ก (คอนฟิก `AUTH_URL` ผิด)
+  - **ห้ามให้เกิดการนำทางไป `:3001`** — ถ้าเจอ `Location`/`url` ชี้ `:3001` ให้ถือเป็นบั๊ก (คอนฟิก `AUTH_URL` ผิด)
 - **Set-Cookie ต้องครบ**: `HttpOnly`, `SameSite=Lax`, `Path=/` (+ `Secure` เมื่อรันบน HTTPS)
 - **ไม่เพิ่ม dependency `next-auth` ใน frontend** — เรียก endpoint ผ่าน fetch client เอง (ลด dependency)
 - `lib/api.ts` จัดการ **401 → redirect `/login`** และแจ้ง error กลาง
@@ -91,7 +91,7 @@ async rewrites() {
 
 - `lib/permissions.ts`: helper `has(permission)` / `hasRole('ADMIN')`
 - `<PermissionGate permission="asset:approve">…</PermissionGate>` ซ่อน/disable ปุ่มและเมนู
-- Permission ที่ใช้ตรงกับ [SPEC.md](SPEC.md) §7: `maintenance:claim|complete|edit`, `asset:edit|approve|retire`, `location:manage`, `user:manage`, `import:run`
+- Permission ที่ใช้ตรงกับ [SPEC.md](SPEC.md) §7: `maintenance:claim|complete|edit`, `stock:view`, `asset:edit|approve|retire`, `location:manage`, `user:manage`, `customer:manage`, `import:run`, `stock:manage`
 - **ทุกอย่างเป็น UX เท่านั้น** — backend ยังตรวจสิทธิ์ซ้ำด้วย `requireApiPermission`
 
 ## 7. Data layer
@@ -100,7 +100,7 @@ async rewrites() {
   - `credentials: 'include'`, ตั้ง `Content-Type: application/json`, ใช้ path `/api/*` แบบ relative
   - แปลง error ตามสัญญา [SPEC.md](SPEC.md) §6.1 (400/401/403/404/409/500) ให้ข้อความไทยที่อ่านง่าย
   - `401` → redirect `/login`
-- `hooks/` แยกต่อ resource: `useSession`, `useAssets`, `useMaintenance`, `useLocations`, `useUsers`, `useImport`, `useTokens`, `useStats`
+- `hooks/` แยกต่อ resource: `useSession`, `useAssets`, `useMaintenance`, `useLocations`, `useUsers`, `useImport`, `useTokens`, `useStats`, `useStock`, `useClaims`
 - `lib/types.ts` — type ของ response mirror จากสัญญา API (ไม่ import จาก backend โดยตรง)
 
 ## 8. UI system
@@ -118,13 +118,18 @@ async rewrites() {
 | ~~`/register`~~ | — | **ปิดในเฟสนี้** (ดู §17: ทางเลือก A) |
 | `/` (dashboard) | `GET /api/assets/stats`, `GET /api/maintenance/stats` | auth |
 | `/assets` | `GET/POST /api/assets` | auth / admin (create) |
-| `/assets/[id]` | `GET/PUT /api/assets/[id]`, `approve`/`reject`/`retire` | auth / `asset:edit` / `asset:approve` / `asset:retire` |
+| `/assets/[id]` | `GET/PUT /api/assets/[id]`, `approve`/`reject`/`retire`, `page-counters` (GET/POST/PATCH/DELETE), `page-history` | auth / `asset:edit` / `asset:approve` / `asset:retire` / `maintenance:complete` (บันทึกเลขหน้า) / admin (แก้/ลบ) |
 | `/maintenance` | `GET/POST /api/maintenance` | auth / admin |
 | `/maintenance/[id]` | `GET/PUT`, `claim`, `complete`, `review`, `components` | `maintenance:edit` / `maintenance:claim` / `maintenance:complete` / admin |
 | `/locations` | `GET/POST/PUT/DELETE /api/locations`, `map-image` | auth / `location:manage` |
+| `/customers` | `GET/POST/PATCH/DELETE /api/customers` | auth / `customer:manage` |
+| `/contracts` | `GET/POST/PATCH/DELETE /api/contracts`, `[id]/rates` (ประวัติราคาต่อแผ่น) | auth / `customer:manage` |
 | `/users` | `GET/POST/PUT /api/users`, `permissions`, `deactivate` | admin |
 | `/import` | `POST /api/import/bradmin(/*csv)`, `GET /api/import/logs` | `import:run` / admin |
 | `/tokens` | `GET/POST/DELETE /api/tokens` | admin |
+| `/parts` | `GET/POST/PATCH/DELETE /api/parts` (รายการวัสดุ/อะไหล่) | `stock:view` / `stock:manage` |
+| `/stock` | `GET /api/stock/locations`, `/stock/balances`, `/stock/movements`, `/stock/low`, `POST /stock/receive`, `/stock/transfer`, `/stock/adjust` | `stock:view` / `stock:manage` (mutate) |
+| `/claims` | `GET/POST/PATCH /api/claims` | `stock:view` / `stock:manage` |
 
 ## 10. โครงไฟล์ + เจ้าของ
 
@@ -143,8 +148,10 @@ frontend/
     │       ├── assets/page.tsx  assets/[id]/page.tsx
     │       ├── maintenance/page.tsx  maintenance/[id]/page.tsx
     │       ├── locations/page.tsx  users/page.tsx
+    │       ├── customers/page.tsx  contracts/page.tsx
+    │       ├── parts/page.tsx  stock/page.tsx  claims/page.tsx
     │       └── import/page.tsx  tokens/page.tsx
-    ├── components/{ui,layout,data-table,shared}/**
+    ├── components/{ui,layout,data-table,shared,parts,stock,claims}/**
     ├── hooks/**                     # useAssets, useMaintenance, ...
     └── lib/{api,types,auth,permissions,utils,validators}.ts  providers/providers.tsx
 ```
@@ -192,7 +199,7 @@ frontend/
 - `frontend/.env.example` (commit ได้) — เก็บเฉพาะ:
 
 ```env
-BACKEND_URL="http://127.0.0.1:3002"
+BACKEND_URL="http://127.0.0.1:3001"
 ```
 
 - **ไม่มี secret ใน frontend**
@@ -203,10 +210,10 @@ BACKEND_URL="http://127.0.0.1:3002"
 
 | ระดับ | ขอบเขต | สถานะ |
 | --- | --- | --- |
-| **component test** (Vitest + RTL) | ตรรกะสำคัญเท่านั้น: ตาราง (sort/paginate), ตัวกรอง, สถานะ loading/error/empty, nav/RBAC, dashboard | ✅ 18 ไฟล์ / 134 tests (§23) |
+| **component test** (Vitest + RTL) | ตรรกะสำคัญเท่านั้น: ตาราง (sort/paginate), ตัวกรอง, สถานะ loading/error/empty, nav/RBAC, dashboard, maintenance forms/images/history, customers/contracts + ราคาต่อแผ่น, page counters + กราฟ, parts/stock/claims + แบนเนอร์ของใกล้หมด | ✅ 36 ไฟล์ / 232 tests (current; §24 maintenance, §25 customers/contracts + ราคาต่อแผ่น, §26 page counters, §27 สต็อก+เคลม) |
 | **e2e smoke** (Playwright) | เส้นทางหลักเท่านั้น: login → เปิดหน้าหลัก → ค้นหา/กรอง → เคส 401 redirect ไป `/login` (ไม่ต้องครบทุกหน้า) | ✅ 2 ไฟล์ / 7 tests รันกับ backend จริง + seed (§23) |
 
-- e2e ใช้ `frontend/playwright.config.ts` + `frontend/e2e/**` — สตาร์ท backend `:3002` และ frontend `:3000` เองผ่าน `webServer` (`reuseExistingServer: true`); รันด้วย `npm run test:e2e --workspace=frontend`
+- e2e ใช้ `frontend/playwright.config.ts` + `frontend/e2e/**` — สตาร์ท backend `:3001` และ frontend `:3000` เองผ่าน `webServer` (`reuseExistingServer: true`); รันด้วย `npm run test:e2e --workspace=frontend`
 - CI job `e2e` (§.github/workflows/ci.yml) ตั้ง MySQL service → migrate → `npm run seed` → ติดตั้ง Chromium → รัน e2e
 
 ## 14. Milestones
@@ -219,6 +226,7 @@ BACKEND_URL="http://127.0.0.1:3002"
 | **M3** Locations + Users ✅ | location CRUD + map image; user management + permissions + deactivate | ✅ ผ่าน (2026-12-07) — ดู §21 |
 | **M4** Import + Tokens ✅ | อัป BRAdmin (CSV/XML) + ดู log; จัดการ API token | ✅ ผ่าน (2026-12-07) — ดู §22 |
 | **M5** Polish & QA ✅ | loading/error/empty state ครบ, responsive, a11y, component + e2e test | ✅ ผ่าน (2026-12-07) — ดู §23 |
+| **M6** Customers + Contracts ✅ | list + create/edit/delete ลูกค้าและสัญญา, gate ตาม `customer:manage`, ลบบล็อกเมื่อมีความสัมพันธ์กับครุภัณฑ์/สถานที่ | ✅ ผ่าน — frontend type-check/lint/test ผ่าน; `customer:manage` เพิ่มใน RBAC |
 
 ## 15. Definition of Done (UI)
 
@@ -234,15 +242,15 @@ BACKEND_URL="http://127.0.0.1:3002"
 
 ## 16. สมมติฐาน & ความเสี่ยง
 
-1. backend ยังรันพอร์ต 3002 และเปิด `/api/auth/*` ตามเดิม (auth gate ยกเว้น `api/auth`, `api/health`)
-2. **ต้องตั้ง `AUTH_URL="http://localhost:3000"` ฝั่ง backend** (§3/§5) — ถ้าไม่ตั้ง Auth.js จะสร้าง URL อ้าง `:3002` (ที่อยู่ backend หลุด) และ cookie flags อาจผิด
-3. rewrites ส่ง cookie/`Set-Cookie` ผ่านได้ (ผลของ Next same-origin proxy) — **เกณฑ์ผ่าน M0 (บังคับ)**: login จริงแล้ว **ไม่มี redirect/URL ไป `:3002`** และ `Set-Cookie` มี `HttpOnly` + `SameSite=Lax` + `Path=/` ครบ
+1. backend รันพอร์ต 3001 และเปิด `/api/auth/*` ตามเดิม (auth gate ยกเว้น `api/auth`, `api/health`)
+2. **ต้องตั้ง `AUTH_URL="http://localhost:3000"` ฝั่ง backend** (§3/§5) — ถ้าไม่ตั้ง Auth.js จะสร้าง URL อ้าง `:3001` (ที่อยู่ backend หลุด) และ cookie flags อาจผิด
+3. rewrites ส่ง cookie/`Set-Cookie` ผ่านได้ (ผลของ Next same-origin proxy) — **เกณฑ์ผ่าน M0 (บังคับ)**: login จริงแล้ว **ไม่มี redirect/URL ไป `:3001`** และ `Set-Cookie` มี `HttpOnly` + `SameSite=Lax` + `Path=/` ครบ
 4. ยังไม่ตัดสินใจ deploy — โฟกัส local; ใน production ต้องตั้ง `BACKEND_URL` (frontend) และ `AUTH_URL` (backend) ให้ชี้โดเมนจริง
 5. "สัญญา DOM" (`data-testid`) ถูกนิยามแล้วและเสถียร — สรุปครบใน §19.3 / §20.3 / §21.4 / §22.4 / §23.4; e2e พึ่งพา id เหล่านี้
 
 ## 17. นโยบายหน้าสมัคร (Register)
 
-`POST /api/auth/register` ([route.ts](backend/src/app/api/auth/register/route.ts)) เป็น **public** และสร้างผู้ใช้ **role = TECHNICIAN + isActive = true ทันที** (ได้ default permissions) → **ใครที่เข้าเครือข่ายภายในได้ก็สมัครเองและเข้าระบบได้**
+`POST /api/auth/register` ([route.ts](backend/src/app/api/auth/register/route.ts)) เป็น public route แต่ตอบ 403 โดยค่าเริ่มต้น; ต้องตั้ง `ALLOW_SELF_REGISTER=true` ใน backend จึงสมัครได้ โดยผู้สมัครเป็น `TECHNICIAN` และได้ default permissions
 
 ตัวเลือก (ต้องยืนยัน):
 
@@ -252,11 +260,10 @@ BACKEND_URL="http://127.0.0.1:3002"
 | **B. ต้องให้ admin อนุมัติก่อน** — สมัครแล้ว `isActive=false` รอ admin เปิดใช้งาน | ปลอดภัย แต่ต้องแก้ `register/route.ts` | ใช่ |
 | **C. เปิดตามเดิม** — ตั้งใจให้ self-register ได้ (ภายในองค์กร) | สะดวกสุด แต่ใครในเครือข่ายก็เข้าได้ | ไม่ |
 
-**ตัดสินใจแล้ว: ✅ ทางเลือก A — ปิดหน้าสมัครใน UI**
+**นโยบายปัจจุบัน: ✅ ปิดหน้าสมัครใน UI และปิด API self-registration โดยค่าเริ่มต้น**
 - ไม่สร้างหน้า/เมนู `/register`; ผู้ใช้ใหม่ให้ **ADMIN สร้างผ่าน `/api/users`** เท่านั้น
-- **ไม่แตะ backend** — ตัว endpoint `/api/auth/register` ยังอยู่ (แค่ไม่มี UI เรียก)
+- หากต้องเปิด API สมัครเอง ผู้ดูแลต้องตั้ง `ALLOW_SELF_REGISTER=true` อย่างชัดเจน
 - อัปเดตผังหน้า (§9) และโครงไฟล์ (§10) ตามแล้ว
-- หมายเหตุสำหรับเฟสถัดไป: หากภายหลังต้องการเปิด self-register ควรใช้ทางเลือก B (ต้อง admin อนุมัติ)
 
 ## 18. ผลตรวจ M0 (2026-12-07)
 
@@ -271,18 +278,18 @@ BACKEND_URL="http://127.0.0.1:3002"
 
 ### 18.2 Live login ผ่าน rewrites (เกณฑ์บังคับ §16.3)
 
-รัน backend (:3002, ตั้ง `AUTH_URL`/`NEXTAUTH_URL = http://localhost:3000`) + frontend (:3000) แล้วยิง login flow ผ่าน rewrites `:3000/api/*`:
+รัน backend (:3001, ตั้ง `AUTH_URL`/`NEXTAUTH_URL = http://localhost:3000`) + frontend (:3000) แล้วยิง login flow ผ่าน rewrites `:3000/api/*`:
 
 1. `GET /api/auth/csrf` → ได้ `csrfToken` (ความยาว 64)
 2. `POST /api/auth/callback/credentials` (form-encoded + `X-Auth-Return-Redirect: 1`)
    - `HTTP/1.1 200 OK`
    - body `{"url":"http://localhost:3000/"}`
    - `location: http://localhost:3000/`
-   - **ไม่มีการอ้าง `:3002`** ✅ ตรงเกณฑ์ §16.3
+  - **ไม่มีการอ้าง `:3001`** ✅ ตรงเกณฑ์ §16.3
 3. `Set-Cookie` → `authjs.session-token=…; Path=/; HttpOnly; SameSite=Lax` ✅ ครบ `HttpOnly` + `SameSite=Lax` + `Path=/`
 4. `GET /api/auth/session` → `{"user":{"name":"Admin User","email":"admin@demo.com","id":"1","role":"ADMIN","permissions":[…9 รายการ]}}` ✅
 
-**สรุป**: M0 ผ่านเกณฑ์ทั้งหมด — login จริงไม่หลุดไป `:3002`, cookie flags ครบ, session ส่ง `role` + `permissions` ตาม RBAC (§6)
+**สรุป**: M0 ผ่านเกณฑ์ทั้งหมด — login จริงไม่หลุดไป `:3001`, cookie flags ครบ, session ส่ง `role` + `permissions` ตาม RBAC (§6)
 
 ### 18.3 ยังไม่ได้ทดสอบใน M0 (ยกไป M1+)
 
@@ -386,7 +393,7 @@ BACKEND_URL="http://127.0.0.1:3002"
 
 ### 21.5 ยังไม่ได้ทดสอบ (ยกไป M5)
 
-- อัปโหลด/แสดงแผนที่จริงผ่าน rewrite `/uploads` กับ backend :3002 (ทดสอบได้แค่ระดับ component) — ต้องทดสอบกับ backend จริงใน M5
+- อัปโหลด/แสดงแผนที่จริงผ่าน rewrite `/uploads` กับ backend :3001 (ทดสอบได้แค่ระดับ component) — ต้องทดสอบกับ backend จริงใน M5
 - พฤติกรรม 409 (ลบสถานที่ที่มีครุภัณฑ์) และ 400 (ปิดการใช้งานตัวเอง) กับ API จริง — ทดสอบเฉพาะการแสดง toast ที่ระดับ component
 
 ## 22. ผลตรวจ M4 — Import + Tokens (2026-12-07)
@@ -424,7 +431,7 @@ BACKEND_URL="http://127.0.0.1:3002"
 
 ### 22.5 ผล E2E กับ backend จริง (2026-12-07)
 
-ข้อมูลทดสอบ: `backend/DATA/DevicesList 11-69.xlsx` (BRAdmin export) แปลงเป็น CSV 192 อุปกรณ์ (คอลัมน์ IP Address / Serial Number / Total Page Count / Color Page Count / Monochrome Page Count) — รันกับ MySQL :3307 + backend :3002
+ข้อมูลทดสอบ: `backend/DATA/DevicesList 11-69.xlsx` (BRAdmin export) แปลงเป็น CSV 192 อุปกรณ์ (คอลัมน์ IP Address / Serial Number / Total Page Count / Color Page Count / Monochrome Page Count) — รันกับ MySQL :3002 + backend :3001
 
 | ขั้นตอน | ผล |
 | --- | --- |
@@ -474,7 +481,7 @@ BACKEND_URL="http://127.0.0.1:3002"
 | `npm run lint --workspace=frontend` | ✅ ผ่าน (0 error/0 warning) |
 | `npm run test --workspace=frontend` | ✅ ผ่าน **134/134** (18 ไฟล์; เดิม 120 + ใหม่ 14: `nav` 7, `mobile-nav` 4, `dashboard-stats` 3) |
 | `npm run build --workspace=frontend` | ✅ ผ่าน — 11 routes (ไม่เปลี่ยนจาก M4) |
-| `npm run test:e2e --workspace=frontend` | ✅ ผ่าน **7/7** (กับ backend `:3002` + MySQL `:3307` + seed) |
+| `npm run test:e2e --workspace=frontend` | ✅ ผ่าน **7/7** (กับ backend `:3001` + MySQL `:3002` + seed) |
 
 ### 23.4 DOM contract ใหม่สำหรับ e2e (§16 ข้อ 5)
 
@@ -487,3 +494,44 @@ BACKEND_URL="http://127.0.0.1:3002"
 - การแสดงผล responsive บนอุปกรณ์/เบราว์เซอร์จริง (ตรวจด้วย jsdom + Playwright viewport default; เคส <768px ยืนยันแค่โครงสร้าง component)
 - dark mode บนเบราว์เซอร์จริง (มี next-themes ตั้งแต่ M0; ยังไม่มี e2e ยืนยันการสลับธีม)
 - การอัปโหลดไฟล์ BRAdmin `.xml` จริง (สืบเนื่องจาก §22.6)
+
+## 24. Phase 1 — Maintenance details, images, and timeline (2026-12-17)
+
+- ฟอร์มเปิดงานเพิ่มชื่อและช่องทางติดต่อผู้แจ้ง; ฟอร์มปิดงานบันทึกค่าใช้จ่าย; แก้ค่าใช้จ่ายได้ภายหลังเฉพาะงานที่ `COMPLETED`
+- หน้ารายละเอียดงานมีแกลเลอรีรูป JPG/PNG/WebP (ไม่เกิน 5 MiB ต่อรูป) และ timeline จาก AuditLog เรียงเวลาเก่าไปใหม่
+- `data-testid` ใหม่: `maintenance-images-panel`, `maintenance-image-upload-form`, `maintenance-image-file`, `maintenance-image-caption`, `maintenance-image-upload`, `maintenance-image-item`, `maintenance-image-delete-<id>`, `maintenance-history-timeline`, `maintenance-history-item`
+- ตรวจแล้ว: frontend type-check + lint ผ่าน; Vitest 140/140 ผ่านใน 22 ไฟล์ (รวม test ใหม่ของ create/complete forms, image panel และ history timeline)
+- ยังไม่ได้ทดสอบ: Playwright e2e และอัปโหลด/ลบรูปกับ MySQL จริง; ดูสถานะ build/migration ใน [HANDOFF.md](HANDOFF.md)
+
+## 25. ผลตรวจ M6 — Customers + Contracts + ราคาต่อแผ่น (2026-12-19)
+
+- หน้า `/customers` (list/create/edit/delete ลูกค้า) และ `/contracts` (list/create/edit/delete สัญญา) gate ตาม `customer:manage`; ลบบล็อกเมื่อมีความสัมพันธ์กับครุภัณฑ์/สัญญา/สถานที่ (ข้อความ error ตามสัญญา [SPEC.md](SPEC.md) §6.1)
+- หน้าสัญญา: เพิ่มคอลัมน์ "จำนวนเครื่องตามสัญญา" (`contractedQty`) และปุ่ม "ราคา" เปิด dialog ประวัติราคาต่อแผ่น (`ContractRatesDialog`) — เพิ่ม/แก้/ลบราคา BW/Color ต่อแผ่นพร้อมช่วงวันที่มีผล; gate `has(user,'customer:manage')`
+- `data-testid` ใหม่ (สัญญาราคา): `contract-rates-button`, `contract-rates-dialog`, `contract-rate-form`, `contract-rate-form-submit`, `contract-rate-row`, `contract-rate-delete-button`
+- component test ใหม่: `contract-table` (11), `contract-form` (4), `contract-rates-dialog` (6); รวมกับ `customer-table` (10), `customer-form` (4)
+- ตรวจแล้ว: frontend type-check + lint ผ่าน; `npm run build` ผ่าน (13 app routes); Vitest **176/176** ผ่านใน 27 ไฟล์
+- ยังไม่ได้ทดสอบ: Playwright e2e ของ `/customers` `/contracts` และการแก้/ลบราคากับ MySQL จริง; ดูสถานะ build/migration ใน [HANDOFF.md](HANDOFF.md)
+
+## 26. ผลตรวจ Phase 2 — เลขหน้า (กรอกเอง + กราฟประวัติ) (2026-12-19)
+
+- หน้ารายละเอียดครุภัณฑ์ `/assets/[id]`: แทนการ์ด "ประวัติจำนวนหน้า (ล่าสุด)" เดิมด้วยการ์ด **`PageCounterPanel`** — ตารางประวัติ (แสดงล่าสุดก่อน) + กราฟประวัติ + dialog ฟอร์มกรอก/แก้/ลบ
+- ฟอร์มกรอกเลขหน้า (`pageCounterSchema` ใน [validators.ts](frontend/src/lib/validators.ts)): จำนวนหน้ารวม (บังคับ) + ขาวดำ/สี (ไม่บังคับ); ตรวจจำนวนเต็ม `0..MAX_PAGE_COUNTER` (10,000,000) และ `totalBw + totalColor = total`; ฝั่ง client กันค่าที่น้อยกว่าเลขล่าสุดต่อช่อง (ยกเว้นรายการย้อนหลัง)
+- สิทธิ์ที่ UI: ปุ่ม "บันทึกเลขหน้า" แสดงเมื่อ `has(user,'maintenance:complete')`; ปุ่ม "แก้/ลบ" แสดงเฉพาะ `isAdmin(user)` (ตรงกับ backend `requireApiAdmin`); backend ยังเป็นผู้ตัดสินชั้นสุดท้ายเสมอ
+- มุมมองย้อนหลัง: คำนวณจาก `recordedAt` < วันที่เริ่มวันนี้ (เวลา local); แสดงข้อความกำกับว่าต้องเป็น admin + เขียน audit (สัญญา [SPEC.md](SPEC.md) §6.2)
+- กราฟประวัติ (`PageHistoryChart`): วาดเองด้วย SVG (ไม่มี chart lib) — เส้นขาวดำ (#2563eb) และสี (#f59e0b), แสดงเมื่อมี ≥ 2 รายการ, `role="img" aria-label="กราฟประวัติเลขหน้า"`; ข้อมูลจาก `GET /api/assets/[id]/page-history`
+- `data-testid` ใหม่: `page-counter-panel`, `page-counter-add-button`, `page-history-chart`, `page-counter-row`, `page-counter-edit-button`, `page-counter-delete-button`, `page-counter-form`, `page-counter-form-submit`
+- ไฟล์ใหม่: `components/assets/page-counter-panel.tsx`, `hooks/usePageCounters.ts` (`usePageHistory` + `createPageCounter`/`updatePageCounter`/`deletePageCounter`); แก้ `lib/validators.ts` และ `app/(app)/assets/[id]/page.tsx`
+- component test ใหม่: `page-counter-panel.test.tsx` (9 tests) — ตาราง+กราฟ, empty state, กันค่าน้อยกว่าล่าสุด, submit สำเร็จ, bw+color ≠ total, เกิน MAX, edit/delete, ซ่อนปุ่มตามสิทธิ์
+- ตรวจแล้ว: frontend type-check + lint ผ่าน; `npm run build` ผ่าน (13 app routes); Vitest **185/185** ผ่านใน 28 ไฟล์; backend type-check + Vitest **102/102** ผ่านใน 10 ไฟล์
+- ยังไม่ได้ทดสอบ: Playwright e2e ของการกรอกเลขหน้าและกราฟ; การยิง HTTP จริงเข้ากับ MySQL (มีแต่ unit/mock); ดูสถานะ build/migration ใน [HANDOFF.md](HANDOFF.md)
+
+## 27. ผลตรวจ Phase 3 — สต็อก + เคลม (2026-12-19)
+
+- หน้าใหม่ 3 หน้า: `/parts` (รายการวัสดุ/อะไหล่ + ฟอร์มเพิ่ม/แก้), `/stock` (ยอดคงเหลือ, ฟอร์มรับเข้า/โอน/ปรับยอด, สมุดเคลื่อนไหว), `/claims` (รายการเคลม + ฟอร์มส่งเคลม/รับของ)
+- **แบนเนอร์ของใกล้หมด** บน dashboard (`components/dashboard/low-stock-banner.tsx`) ใช้ `GET /api/stock/low` — แสดงเฉพาะเมื่อมี item และผู้ใช้มี `stock:view`; ลิงก์ไป `/stock`
+- สิทธิ์ที่ UI: เมนูสต็อก (parts/stock/claims) แสดงเมื่อ `has(user,'stock:view')`; ปุ่มที่เปลี่ยนข้อมูล (รับเข้า/โอน/ปรับยอด/จัดการ parts/เคลม) gate ด้วย `has(user,'stock:manage')` — backend ยังเป็นผู้ตัดสินชั้นสุดท้าย
+- `stock:view` เป็น **สิทธิ์พื้นฐานของช่าง** (ตรงกับ [SPEC.md](SPEC.md) §7) — เพิ่มใน `DEFAULT_TECHNICIAN_PERMISSIONS` ทั้งฝั่ง backend ([auth.ts](backend/src/lib/auth.ts)) และ frontend ([validators.ts](frontend/src/lib/validators.ts)); `stock:manage` อยู่ใน `GRANTABLE_PERMISSIONS` (มอบให้ผู้ดูแลคลังได้)
+- ไฟล์ใหม่: `hooks/useStock.ts`; `components/parts/{part-form,part-table}.tsx`, `components/stock/{receive,transfer,adjust}-form.tsx`, `components/stock/{stock-balances,stock-movements}-table.tsx`, `components/claims/{claim-form,claim-table}.tsx`, `components/dashboard/low-stock-banner.tsx`; หน้า `app/(app)/{parts,stock,claims}/page.tsx`; `lib/nav.ts` เพิ่มเมนู 3 รายการ; `lib/types.ts` + `lib/validators.ts` เพิ่ม type/schema ของ Phase 3
+- component test ใหม่ 8 ไฟล์: `part-table`, `part-form`, `stock-tables` (ยอดคงเหลือ + สมุดเคลื่อนไหว), `stock-forms` (รับเข้า/โอน/ปรับยอด), `claim-table`, `claim-form`, `low-stock-banner`, `stock-validators` — รวมเป็น **232 tests / 36 ไฟล์**
+- ตรวจแล้ว: frontend type-check + lint ผ่าน; `npm run build` ผ่าน (16 app routes); Vitest **232/232** ผ่านใน 36 ไฟล์; backend type-check + Vitest **123/123** ผ่านใน 11 ไฟล์; `seed` + `seed:demo` รันซ้ำได้
+- ยังไม่ได้ทดสอบ: Playwright e2e ของหน้าสต็อก/เคลม; การยิง HTTP จริงเข้ากับ MySQL (มีแต่ unit/mock) — โดยเฉพาะการรับเข้า/โอน/ปรับยอดพร้อมกัน (ยอดไม่ติดลบ) และ FIFO; ดูสถานะ build/migration ใน [HANDOFF.md](HANDOFF.md)

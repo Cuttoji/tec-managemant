@@ -2,7 +2,7 @@ import { db } from '@/lib/db';
 import { handle, ok, err, requireIntParam, writeAudit } from '@/lib/apiResponse';
 import { requireApiAuth, requireApiPermission } from '@/lib/apiAuth';
 import { updateRepairDetailsSchema } from '@/lib/schemas';
-import { MAINTENANCE_INCLUDE_FULL } from '@/lib/constants';
+import { MAINTENANCE_INCLUDE_DETAIL, MAINTENANCE_INCLUDE_FULL } from '@/lib/constants';
 
 type Ctx = { params?: Promise<Record<string, string>> };
 
@@ -13,14 +13,14 @@ export const GET = handle(async (req: Request, ctx: Ctx | undefined) => {
 
   const m = await db.maintenanceLog.findUnique({
     where: { id: id },
-    include: MAINTENANCE_INCLUDE_FULL,
+    include: MAINTENANCE_INCLUDE_DETAIL,
   });
   if (!m) return err('Not found', 404);
   return ok(m);
 });
 
-// PUT /api/maintenance/[id]/details — edit repair details
-export const PUT = handle(async (req: Request, ctx: Ctx | undefined) => {
+// PATCH /api/maintenance/[id] — edit repair details
+const updateMaintenance = handle(async (req: Request, ctx: Ctx | undefined) => {
   const { user } = await requireApiPermission('maintenance:edit', req);
   const id = await requireIntParam(ctx);
 
@@ -31,8 +31,16 @@ export const PUT = handle(async (req: Request, ctx: Ctx | undefined) => {
     return err('Only the assigned technician or ADMIN can edit repair details', 403);
   }
 
-  const before = { repairDetails: existing.repairDetails, symptom: existing.symptom, brand: existing.brand };
+  const before = {
+    repairDetails: existing.repairDetails,
+    symptom: existing.symptom,
+    cost: existing.cost,
+  };
   const body   = updateRepairDetailsSchema.parse(await req.json());
+
+  if (body.cost !== undefined && existing.status !== 'COMPLETED') {
+    return err('cost can only be updated for a completed maintenance ticket', 409);
+  }
 
   if (body.usedLoaner && !body.loanerAssetId) {
     return err('loanerAssetId required when usedLoaner is true', 400);
@@ -44,8 +52,8 @@ export const PUT = handle(async (req: Request, ctx: Ctx | undefined) => {
 
   const data: any = {};
   const fields = [
-    'symptom','partReplacedAt','brand','totalPageAtRepair',
-    'repairDetails','usedLoaner','loanerAssetId','loanerPageStart','loanerPageEnd',
+    'symptom','partReplacedAt','totalPageAtRepair',
+    'repairDetails','usedLoaner','loanerAssetId','loanerPageStart','loanerPageEnd','cost',
   ];
   for (const f of fields) {
     if ((body as any)[f] !== undefined) data[f] = (body as any)[f];
@@ -66,3 +74,7 @@ export const PUT = handle(async (req: Request, ctx: Ctx | undefined) => {
 
   return ok(updated);
 });
+
+// Keep the existing PUT method available for current clients.
+export const PATCH = updateMaintenance;
+export const PUT = updateMaintenance;

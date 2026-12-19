@@ -56,7 +56,7 @@ jobs:
         env:
           DATABASE_URL: mysql://appuser:apppassword@127.0.0.1:3306/tec_management
           AUTH_SECRET:  ci-test-secret
-          NEXTAUTH_URL: http://localhost:3002
+          NEXTAUTH_URL: http://localhost:3001
 
       - name: Build
         run: npm run build
@@ -64,7 +64,7 @@ jobs:
         env:
           DATABASE_URL:  mysql://appuser:apppassword@127.0.0.1:3306/tec_management
           AUTH_SECRET:   ci-test-secret
-          NEXTAUTH_URL:  http://localhost:3002
+          NEXTAUTH_URL:  http://localhost:3001
           DOCKER_BUILD:  "1"
 
   frontend:
@@ -100,7 +100,7 @@ jobs:
         run: npm run build
         working-directory: frontend
         env:
-          BACKEND_URL: http://localhost:3002
+          BACKEND_URL: http://localhost:3001
 
   e2e:
     name: E2E (Playwright) — backend + frontend
@@ -162,8 +162,9 @@ jobs:
         env:
           DATABASE_URL: mysql://appuser:apppassword@127.0.0.1:3306/tec_management
           AUTH_SECRET:  ci-test-secret
-          NEXTAUTH_URL: http://localhost:3002
-          BACKEND_URL:  http://localhost:3002
+          NEXTAUTH_URL: http://localhost:3001
+          AUTH_URL:     http://localhost:3000
+          BACKEND_URL:  http://localhost:3001
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}

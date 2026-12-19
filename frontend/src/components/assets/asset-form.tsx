@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ASSET_TYPE_OPTIONS } from '@/components/assets/asset-table';
 import { useLocations } from '@/hooks/useLocations';
+import { useContracts, useCustomers } from '@/hooks/useCustomers';
 import type { Asset } from '@/lib/types';
 import {
   assetSchema,
@@ -22,10 +23,13 @@ const selectClassName =
 
 const EMPTY_ASSET_FORM: AssetFormValues = {
   type: 'PRINTER',
+  brand: '',
   model: '',
   assetTag: '',
   serialNumber: '',
   locationId: '',
+  customerId: '',
+  contractId: '',
   cpu: '',
   ramGb: '',
   storageType: '',
@@ -37,10 +41,13 @@ const EMPTY_ASSET_FORM: AssetFormValues = {
 export function toAssetFormValues(asset: Asset): AssetFormValues {
   return {
     type: asset.type,
+    brand: asset.brand ?? '',
     model: asset.model ?? '',
     assetTag: asset.assetTag ?? '',
     serialNumber: asset.serialNumber ?? '',
     locationId: asset.locationId ?? '',
+    customerId: asset.customerId ?? '',
+    contractId: asset.contractId ?? '',
     cpu: asset.cpu ?? '',
     ramGb: asset.ramGb ?? '',
     storageType: asset.storageType ?? '',
@@ -73,12 +80,21 @@ export function AssetForm({
 
   const {
     register,
+    setValue,
+    control,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<AssetFormValues, unknown, AssetInput>({
     resolver: zodResolver(assetSchema),
     defaultValues: { ...EMPTY_ASSET_FORM, ...defaultValues },
   });
+
+  const selectedCustomerValue = useWatch({ control, name: 'customerId' });
+  const selectedCustomerId = selectedCustomerValue === '' || selectedCustomerValue == null
+    ? null
+    : Number(selectedCustomerValue);
+  const { data: customers } = useCustomers();
+  const { data: contracts } = useContracts(selectedCustomerId);
 
   return (
     <form
@@ -123,6 +139,41 @@ export function AssetForm({
         </div>
 
         <div className="space-y-1.5">
+          <Label htmlFor="asset-customer">ลูกค้า</Label>
+          <select
+            id="asset-customer"
+            data-testid="asset-customer-select"
+            className={cn(selectClassName)}
+            {...register('customerId', {
+              onChange: () => setValue('contractId', ''),
+            })}
+          >
+            <option value="">ไม่ระบุ</option>
+            {(customers ?? []).map((customer) => (
+              <option key={customer.id} value={String(customer.id)}>{customer.name}</option>
+            ))}
+          </select>
+          <FieldError message={errors.customerId?.message} />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="asset-contract">สัญญา</Label>
+          <select
+            id="asset-contract"
+            data-testid="asset-contract-select"
+            className={cn(selectClassName)}
+            disabled={selectedCustomerId === null}
+            {...register('contractId')}
+          >
+            <option value="">ไม่ระบุ</option>
+            {(contracts ?? []).map((contract) => (
+              <option key={contract.id} value={String(contract.id)}>{contract.name}</option>
+            ))}
+          </select>
+          <FieldError message={errors.contractId?.message} />
+        </div>
+
+        <div className="space-y-1.5">
           <Label htmlFor="asset-tag">รหัสครุภัณฑ์</Label>
           <Input id="asset-tag" placeholder="เช่น COM-001" {...register('assetTag')} />
           <FieldError message={errors.assetTag?.message} />
@@ -132,6 +183,12 @@ export function AssetForm({
           <Label htmlFor="asset-serial">Serial Number</Label>
           <Input id="asset-serial" {...register('serialNumber')} />
           <FieldError message={errors.serialNumber?.message} />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="asset-brand">ยี่ห้อ</Label>
+          <Input id="asset-brand" {...register('brand')} />
+          <FieldError message={errors.brand?.message} />
         </div>
 
         <div className="space-y-1.5">

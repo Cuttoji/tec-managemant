@@ -140,6 +140,7 @@ export default function MaintenancePage() {
           <MaintenanceForm
             onSubmit={handleCreate}
             onCancel={() => setCreateOpen(false)}
+            onSuccess={() => setCreateOpen(false)}
           />
         </DialogContent>
       </Dialog>

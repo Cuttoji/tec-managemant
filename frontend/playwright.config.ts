@@ -6,7 +6,7 @@ const ROOT = path.resolve(__dirname, '..');
 
 /**
  * e2e smoke (M5) — ยิงกับ backend จริง + seed (ดู FRONTEND_SPEC §13)
- * - ต้องมี MySQL :3307 + seed แล้ว; Playwright จะสตาร์ท backend (:3002) และ frontend (:3000) ให้
+ * - ต้องมี MySQL :3002 + seed แล้ว; Playwright จะสตาร์ท backend (:3001) และ frontend (:3000) ให้
  * - ถ้ารันอยู่แล้วจะ reuse (reuseExistingServer) — ตั้ง E2E_NO_SERVER=1 เพื่อข้ามการสตาร์ททั้งหมด
  */
 export default defineConfig({
@@ -32,7 +32,7 @@ export default defineConfig({
         {
           command: 'npm run dev',
           cwd: path.join(ROOT, 'backend'),
-          url: 'http://localhost:3002/api/health',
+          url: 'http://localhost:3001/api/health',
           reuseExistingServer: true,
           timeout: 120_000,
         },

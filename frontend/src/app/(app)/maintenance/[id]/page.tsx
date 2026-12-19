@@ -6,6 +6,8 @@ import { toast } from 'sonner';
 
 import { CompleteForm, EditDetailsForm } from '@/components/maintenance/complete-form';
 import { ComponentsPanel } from '@/components/maintenance/components-panel';
+import { MaintenanceHistoryTimeline } from '@/components/maintenance/maintenance-history-timeline';
+import { MaintenanceImagesPanel } from '@/components/maintenance/maintenance-images-panel';
 import {
   formatDateTime,
   MaintenanceStatusBadge,
@@ -27,6 +29,7 @@ import {
   reviewMaintenance,
   updateMaintenanceDetails,
   useMaintenanceDetail,
+  useMaintenanceHistory,
 } from '@/hooks/useMaintenance';
 import { useSession } from '@/hooks/useSession';
 import { has, isAdmin } from '@/lib/permissions';
@@ -48,6 +51,11 @@ export default function MaintenanceDetailPage() {
 
   const { user } = useSession();
   const { data: log, error, isLoading, mutate } = useMaintenanceDetail(id);
+  const {
+    data: history,
+    error: historyError,
+    isLoading: historyLoading,
+  } = useMaintenanceHistory(id);
 
   const [claimBusy, setClaimBusy] = React.useState(false);
   const [completeOpen, setCompleteOpen] = React.useState(false);
@@ -140,6 +148,8 @@ export default function MaintenanceDetailPage() {
     },
     { label: 'ที่ตั้ง', value: log.asset?.location?.name ?? '—' },
     { label: 'ผู้แจ้ง', value: log.dispatcher?.name ?? '—' },
+    { label: 'ชื่อผู้แจ้ง', value: log.requesterName ?? '—' },
+    { label: 'ช่องทางติดต่อผู้แจ้ง', value: log.requesterContact ?? '—' },
     { label: 'ช่างผู้รับ', value: log.technician?.name ?? '—' },
     { label: 'ผู้ตรวจสอบ', value: log.reviewer?.name ?? '—' },
     { label: 'วันที่แจ้ง', value: formatDateTime(log.createdAt) },
@@ -152,7 +162,13 @@ export default function MaintenanceDetailPage() {
     { label: 'รายละเอียดอาการ', value: log.issueDetails ?? '—' },
     { label: 'อาการที่พบ', value: log.symptom ?? '—' },
     { label: 'รายละเอียดการซ่อม', value: log.repairDetails ?? '—' },
-    { label: 'ยี่ห้อ', value: log.brand ?? '—' },
+    {
+      label: 'ค่าใช้จ่าย',
+      value: log.cost == null ? '—' : new Intl.NumberFormat('th-TH', {
+        style: 'currency', currency: 'THB',
+      }).format(Number(log.cost)),
+    },
+    { label: 'ยี่ห้อ', value: log.asset?.brand ?? '—' },
     { label: 'วันที่เปลี่ยนอะไหล่', value: formatDate(log.partReplacedAt) },
     { label: 'จำนวนหน้ารวมตอนซ่อม', value: log.totalPageAtRepair ?? '—' },
     { label: 'บันทึกการตรวจสอบ', value: log.reviewNotes ?? '—' },
@@ -280,6 +296,33 @@ export default function MaintenanceDetailPage() {
         </CardHeader>
         <CardContent>
           <ComponentsPanel maintenanceId={log.id} canEdit={canEdit} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>รูปภาพประกอบ</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <MaintenanceImagesPanel
+            maintenanceId={log.id}
+            images={log.images ?? []}
+            canEdit={canEdit}
+            onChanged={mutate}
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>ประวัติการดำเนินการ</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <MaintenanceHistoryTimeline
+            items={history?.items ?? []}
+            isLoading={historyLoading}
+            hasError={Boolean(historyError)}
+          />
         </CardContent>
       </Card>
 

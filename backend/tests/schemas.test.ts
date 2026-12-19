@@ -4,6 +4,8 @@ import {
   createAssetSchema,
   completeMaintenanceSchema,
   addComponentSchema,
+  createMaintenanceSchema,
+  updateRepairDetailsSchema,
 } from '@/lib/schemas';
 
 describe('registerSchema', () => {
@@ -50,5 +52,22 @@ describe('addComponentSchema', () => {
 
   it('accepts a valid component', () => {
     expect(addComponentSchema.safeParse({ part: 'fuser unit', quantity: 1 }).success).toBe(true);
+  });
+});
+
+describe('maintenance requester and cost validation', () => {
+  it('accepts requester details and a valid maintenance creation payload', () => {
+    expect(createMaintenanceSchema.safeParse({
+      assetId: 1,
+      issueDetails: 'Printer is jammed',
+      requesterName: 'Requester',
+      requesterContact: '555-0100',
+    }).success).toBe(true);
+  });
+
+  it('accepts a cost with two decimal places and rejects invalid precision or negatives', () => {
+    expect(updateRepairDetailsSchema.safeParse({ cost: 0.29 }).success).toBe(true);
+    expect(updateRepairDetailsSchema.safeParse({ cost: 12.345 }).success).toBe(false);
+    expect(updateRepairDetailsSchema.safeParse({ cost: -1 }).success).toBe(false);
   });
 });

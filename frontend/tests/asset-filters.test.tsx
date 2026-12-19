@@ -11,8 +11,8 @@ import {
 import type { Location } from '@/lib/types';
 
 const locations: Location[] = [
-  { id: 10, name: 'อาคาร A', building: null, floor: null, mapImageUrl: null },
-  { id: 20, name: 'อาคาร B', building: null, floor: null, mapImageUrl: null },
+  { id: 10, name: 'อาคาร A', building: null, floor: null, mapImageUrl: null, customerId: null },
+  { id: 20, name: 'อาคาร B', building: null, floor: null, mapImageUrl: null, customerId: null },
 ];
 
 /**

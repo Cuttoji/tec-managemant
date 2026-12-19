@@ -8,10 +8,33 @@ function makeUser(role: Role, permissions: Permission[] = []) {
 }
 
 const admin = makeUser('ADMIN');
-const technician = makeUser('TECHNICIAN');
-const importer = makeUser('TECHNICIAN', ['import:run']);
+// TECHNICIAN มี stock:view เป็นสิทธิ์พื้นฐาน (SPEC §7) — จึงเห็นเมนูสต็อก
+const technician = makeUser('TECHNICIAN', ['stock:view']);
+const importer = makeUser('TECHNICIAN', ['stock:view', 'import:run']);
 
-const BASIC_MENU = ['nav-dashboard', 'nav-assets', 'nav-maintenance', 'nav-locations', 'nav-reports'];
+const TECHNICIAN_MENU = [
+  'nav-dashboard',
+  'nav-assets',
+  'nav-maintenance',
+  'nav-parts',
+  'nav-stock',
+  'nav-claims',
+  'nav-locations',
+  'nav-customers',
+  'nav-contracts',
+  'nav-reports',
+];
+
+// เมนูที่เห็นได้โดยไม่ต้องมี role/permission (ผู้ใช้ null)
+const PUBLIC_MENU = [
+  'nav-dashboard',
+  'nav-assets',
+  'nav-maintenance',
+  'nav-locations',
+  'nav-customers',
+  'nav-contracts',
+  'nav-reports',
+];
 
 describe('navItemsForUser', () => {
   it('ADMIN เห็นเมนูครบทุกอัน', () => {
@@ -23,10 +46,10 @@ describe('navItemsForUser', () => {
     }
   });
 
-  it('TECHNICIAN ที่ไม่มีสิทธิ์พิเศษเห็นเฉพาะเมนูพื้นฐาน 4 อัน', () => {
+  it('TECHNICIAN ที่ไม่มีสิทธิ์พิเศษเห็นเมนูพื้นฐานพร้อมเมนูสต็อก (stock:view)', () => {
     const ids = navItemsForUser(technician).map((item) => item.testId);
 
-    expect(ids).toEqual(BASIC_MENU);
+    expect(ids).toEqual(TECHNICIAN_MENU);
   });
 
   it('ซ่อนเมนู users/tokens จาก TECHNICIAN (ต้องเป็น ADMIN)', () => {
@@ -45,7 +68,7 @@ describe('navItemsForUser', () => {
   it('ไม่ระบุผู้ใช้ (null) เห็นเฉพาะเมนูที่ไม่ผูก role/permission', () => {
     const ids = navItemsForUser(null).map((item) => item.testId);
 
-    expect(ids).toEqual(BASIC_MENU);
+    expect(ids).toEqual(PUBLIC_MENU);
   });
 });
 

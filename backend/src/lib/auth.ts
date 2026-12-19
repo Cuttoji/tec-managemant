@@ -32,6 +32,7 @@ const DEFAULT_TECHNICIAN_PERMISSIONS = [
   'maintenance:claim',
   'maintenance:complete',
   'maintenance:edit',
+  'stock:view',
 ] as const;
 
 const ALL_ADMIN_PERMISSIONS = [
