@@ -4,7 +4,7 @@
 > อัปเดตล่าสุด: 2026-12-19
 > เอกสารที่เกี่ยวข้อง: [SPEC.md](SPEC.md) (สัญญา API §6 + RBAC §7), [HANDOFF.md](HANDOFF.md), [backend/AGENTS.md](backend/AGENTS.md)
 >
-> **สถานะ**: **M4 + M5 เสร็จแล้ว (2026-12-07)** — เฟส frontend ครบทุก milestone (ดูผลตรวจใน §22 และ §23); ต่อด้วย **M6 (Customers + Contracts, §25)**, **Phase 2 (เลขหน้าและนำเข้า BRAdmin, §26)** และ **Phase 3 (สต็อก + เคลม, §27)**
+> **สถานะ**: **M4 + M5 เสร็จแล้ว (2026-12-07)** — เฟส frontend ครบทุก milestone (ดูผลตรวจใน §22 และ §23); ต่อด้วย **M6 (Customers + Contracts, §25)**, **Phase 2 (เลขหน้าและนำเข้า BRAdmin, §26)** และ **Phase 3 (สต็อก + เคลม, §27)** และ **Phase 4 (ผูกใบงานกับสต็อก, §28)** และ **Phase 5 (ยืม-คืนเครื่องยืม, §29)** เสร็จแล้ว (2026-12-22)
 > **หลักการ**: อ้างจากสัญญา API จริงใน [SPEC.md](SPEC.md) เท่านั้น, **ไม่แก้โค้ด backend** ในเฟสนี้ (แต่ต้องตั้งค่า env `AUTH_URL` ฝั่ง backend — ดู §5 และ §12)
 
 ---
@@ -535,3 +535,26 @@ BACKEND_URL="http://127.0.0.1:3001"
 - component test ใหม่ 8 ไฟล์: `part-table`, `part-form`, `stock-tables` (ยอดคงเหลือ + สมุดเคลื่อนไหว), `stock-forms` (รับเข้า/โอน/ปรับยอด), `claim-table`, `claim-form`, `low-stock-banner`, `stock-validators` — รวมเป็น **232 tests / 36 ไฟล์**
 - ตรวจแล้ว: frontend type-check + lint ผ่าน; `npm run build` ผ่าน (16 app routes); Vitest **232/232** ผ่านใน 36 ไฟล์; backend type-check + Vitest **123/123** ผ่านใน 11 ไฟล์; `seed` + `seed:demo` รันซ้ำได้
 - ยังไม่ได้ทดสอบ: Playwright e2e ของหน้าสต็อก/เคลม; การยิง HTTP จริงเข้ากับ MySQL (มีแต่ unit/mock) — โดยเฉพาะการรับเข้า/โอน/ปรับยอดพร้อมกัน (ยอดไม่ติดลบ) และ FIFO; ดูสถานะ build/migration ใน [HANDOFF.md](HANDOFF.md)
+
+## 28. ผลตรวจ Phase 4 — ผูกใบงานกับสต็อก (2026-12-22)
+
+- เพิ่มฟอร์มเบิก/คืนวัสดุบนหน้ารายละเอียดงานซ่อม `/maintenance/[id]` เชื่อมกับ API ใหม่ของ backend:
+  - `POST /api/maintenance/[id]/stock-use` — เบิกสต็อกใช้ในงาน (`JOB_USE`); แสดงปุ่มเมื่องานอยู่สถานะ `OPEN`/`IN_PROGRESS` และผู้ใช้มี `stock:manage` หรือ (`maintenance:complete` และเป็นช่างผู้รับงาน)
+  - `POST /api/maintenance/[id]/stock-return` — คืนสต็อกหลังจบงาน (`JOB_RETURN`); แสดงปุ่มเมื่องานอยู่สถานะ `COMPLETED` และผู้ใช้มีสิทธิ์เดียวกัน; ฟิลด์ `unitCost` บังคับเมื่อเลือกวัสดุประเภท CONSUMABLE
+- เพิ่ม panel `StockMovementsPanel` แสดงสมุดเคลื่อนไหวสต็อก (`GET /api/stock/movements?maintenanceId=...`) ของงานนั้น — badge ประเภทการเคลื่อนไหว (JOB_USE / JOB_RETURN), วันที่, จำนวน (+/-), ยอดคงเหลือ, ผู้ดำเนินการ
+- ไฟล์ใหม่: `components/ui/badge.tsx`, `components/maintenance/stock-use-form.tsx`, `components/maintenance/stock-return-form.tsx`, `components/maintenance/stock-movements-panel.tsx`; เพิ่ม `stockUseSchema`, `stockReturnSchema` ใน `lib/validators.ts`; เพิ่ม mutations `maintenanceStockUse`, `maintenanceStockReturn` ใน `hooks/useMaintenance.ts`; เพิ่ม `maintenanceId` filter ใน `hooks/useStock.ts`
+- สิทธิ์ที่ UI: ปุ่ม "เบิกวัสดุ" gate ด้วย `has(user,'stock:manage') || (has(user,'maintenance:complete') && isAssignedTech)`; ปุ่ม "คืนวัสดุ" 同上แต่เฉพาะงานสถานะ `COMPLETED` — backend ยังเป็นผู้ตัดสินชั้นสุดท้ายเสมอ
+- component test ใหม่: `maintenance-stock-forms.test.tsx` — 7 tests (validation ฟอร์มเบิก/คืน, submit ค่าที่ถูกต้อง PART/CONSUMABLE, empty state + แสดงรายการ movements)
+- ตรวจแล้ว: frontend type-check + lint ผ่าน; `npm run build` ผ่าน (16 app routes); Vitest **239/239** ผ่านใน 37 ไฟล์
+- ยังไม่ได้ทดสอบ: Playwright e2e ของการเบิก/คืนวัสดุบนหน้า `/maintenance/[id]`; การยิง HTTP จริงเข้ากับ MySQL (มีแต่ unit/mock)
+
+## 29. ผลตรวจ Phase 5 — ยืม-คืนเครื่องยืม (2026-12-22)
+
+- หน้าใหม่ `/loaner-loans` — ตารางรายการยืมเครื่องยืม (`LoanerLoanTable`) แสดงวันที่ยืม, ครุภัณฑ์, ช่างผู้ยืม, สถานะ badge (ยืมอยู่ / คืนแล้ว / เกินกำหนด), วันที่ครบกำหนดคืน, ผู้ดำเนินการ และปุ่มคืนเครื่องสำหรับรายการที่สถานะยืมอยู่
+- ฟอร์มยืมเครื่องยืม (`LoanerLoanForm`) — เลือกครุภัณฑ์ที่ active + ช่างผู้ยืม (role TECHNICIAN) + วันที่ครบกำหนดคืน + หมายเหตุ; gate ด้วย `has(user,'loaner:manage')`
+- ฟอร์มคืนเครื่องยืม (`LoanerReturnForm`) — หมายเหตุการคืน; ยืนยันการคืนผ่าน `POST /api/loaner-loans/[id]/return`
+- ไฟล์ใหม่: `components/ui/badge.tsx`, `components/loaner/loaner-loan-table.tsx`, `components/loaner/loaner-loan-form.tsx`, `components/loaner/loaner-return-form.tsx`; หน้า `app/(app)/loaner-loans/page.tsx`; เพิ่ม `loanerLoanSchema`, `loanerReturnSchema` ใน `lib/validators.ts`; เพิ่ม type `LoanerLoan`, `LoanerStatus`, `LoanerStats` ใน `lib/types.ts`; hooks `useLoanerLoans`, `createLoanerLoan`, `returnLoanerLoan` ใน `hooks/useLoanerLoans.ts`; เพิ่มเมนู "ยืม-คืนเครื่องยืม" (permission `loaner:manage`) ใน `lib/nav.ts`
+- สิทธิ์ที่ UI: เมนูและปุ่มยืมเครื่องยืมใหม่ gate ด้วย `has(user,'loaner:manage')`; ปุ่มคืนเครื่องแสดงเฉพาะรายการสถานะ `LOANED` — backend ยังเป็นผู้ตัดสินชั้นสุดท้ายเสมอ
+- component test ใหม่: `loaner-loan-forms.test.tsx` — 5 tests (validation ฟอร์มยืม, submit ค่าที่ถูกต้อง, ฟอร์มคืน, empty state + แสดงรายการยืม + ปุ่มคืน)
+- ตรวจแล้ว: frontend type-check + lint ผ่าน; `npm run build` ผ่าน (17 app routes รวม `/loaner-loans`); Vitest **244/244** ผ่านใน 38 ไฟล์
+- ยังไม่ได้ทดสอบ: Playwright e2e ของหน้า `/loaner-loans`; การยิง HTTP จริงเข้ากับ MySQL (มีแต่ unit/mock)

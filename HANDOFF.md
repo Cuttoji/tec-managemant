@@ -137,6 +137,12 @@ workspaces: `backend/` (REST API, Prisma/MySQL, port **3001**) | `frontend/` (Ne
 | `GET /api/stock/low` | `stock:view` |
 | `GET/POST /api/claims` | GET: `stock:view` / POST: `stock:manage` |
 | `GET/PATCH /api/claims/[id]` | GET: auth / PATCH: `stock:manage` |
+| `POST /api/maintenance/[id]/stock-use` | `stock:manage` หรือ (`maintenance:complete` + ช่างผู้รับงาน) | เบิกสต็อกใช้ในงานซ่อม (`JOB_USE`); งานต้องอยู่ `OPEN`/`IN_PROGRESS` |
+| `POST /api/maintenance/[id]/stock-return` | `stock:manage` หรือ (`maintenance:complete` + ช่างผู้รับงาน) | คืนสต็อกหลังจบงาน (`JOB_RETURN`); CONSUMABLE ต้องมี `unitCost` |
+| `GET/POST /api/loaner-loans` | GET: auth / POST: `loaner:manage` | รายการยืมเครื่องยืม + สร้างรายการยืมใหม่ |
+| `GET/PATCH/DELETE /api/loaner-loans/[id]` | GET: auth / PATCH-DELETE: `loaner:manage` | ดู/แก้ไข/ลบรายการยืมเครื่องยืม |
+| `POST /api/loaner-loans/[id]/return` | `loaner:manage` | คืนเครื่องยืม (สถานะเป็น RETURNED, บันทึก returnedAt) |
+| `GET /api/reports/summary` | auth | สรุปรายงานทุกโมดูล: ครัวภัณฑ์, งานซ่อม, สต็อก, เครื่องยืม + generatedAt |
 
 ---
 
@@ -299,6 +305,9 @@ npm run dev           # frontend: http://localhost:3000
 | **Phase 1** | `ContractRate` + `BillingPeriod` (model), `Contract.contractedQty`, API `/api/contracts/[id]/rates` (CRUD, `customer:manage`), UI ประวัติราคาในหน้าสัญญา, ตรวจ location↔customer ใน asset API | **2026-12-19** |
 | **Phase 2** | `PageCounterLog` + `totalBw`/`totalColor`/`maintenanceId`; BRAdmin import จับคู่ serial + preview + `recordedAt` + source `BRADMIN_IMPORT`; API บันทึก/แก้/ลบเลขหน้าเอง (`GET/POST/PATCH/DELETE`) + `GET /page-history`; UI ฟอร์มกรอกเลขหน้า + กราฟประวัติ ในหน้า assets/[id] | **2026-12-19** |
 | **Phase 3** | สต็อกแกน: `Part`/`StockLocation`/`StockBalance`/`StockLot`(FIFO)/`StockMovement`/`ClaimRecord`; API `/api/parts`, `/api/stock/*` (รับเข้า/โอน/ปรับยอด/ยอดคงเหลือ/สมุดเคลื่อนไหว/ของใกล้หมด), `/api/claims`; FIFO ต้นทุน + ยอดห้ามติดลบ + ธุรกรรมเดียว; UI `/parts`, `/stock` (ฟอร์มรับเข้า/โอน/ปรับยอด), `/claims`, แบนเนอร์ของใกล้หมดบน dashboard; `stock:view` เป็นสิทธิ์พื้นฐานของช่าง | **2026-12-19** |
+| **Phase 4** | ผูกใบงานกับสต็อก: `JOB_USE`/`JOB_RETURN` movement type; API `POST /api/maintenance/[id]/stock-use` (เบิกสต็อกใช้ในงานซ่อม, ตรวจสถานะงาน + สิทธิ์ `stock:manage` หรือ `maintenance:complete` กรณีช่างผู้รับ), `POST /api/maintenance/[id]/stock-return` (คืนสต็อกหลังจบงาน); UI ปุ่มเบิก/คืนวัสดุบนหน้า `/maintenance/[id]` + panel แสดงสมุดเคลื่อนไหวสต็อกของงานนั้น | **2026-12-22** |
+| **Phase 5** | เครื่องยืม (LoanerLoan): model `LoanerLoan` + migration; API `GET/POST /api/loaner-loans`, `GET/PATCH/DELETE /api/loaner-loans/[id]`, `POST /api/loaner-loans/[id]/return` (สิทธิ์ `loaner:manage`); UI หน้า `/loaner-loans` (ตารางรายการยืม + ฟอร์มยืม/คืน) badge สถานะ ยืมอยู่/คืนแล้ว/เกินกำหนด | **2026-12-22** |
+| **Phase 6** | รายงาน + ส่งออก CSV/XLSX: API `GET /api/reports/summary` (สรุปครุภัณฑ์, งานซ่อม, สต็อก, เครื่องยืม); UI หน้า `/reports` แสดงการ์ดสรุป 4 หมวด + ภาพรวมการดำเนินงาน + ปุ่มส่งออก CSV (Blobs) และพิมพ์ | **2026-12-22** |
 
 ---
 
@@ -307,11 +316,11 @@ npm run dev           # frontend: http://localhost:3000
 ```
 Phase 2 — PageCounterLog (BW/Color), BRAdmin parser อัปเดต, UI กรอกเลขหน้า          [เสร็จ 2026-12-19]
 Phase 3 — สต็อก (Part, StockLocation, StockLot, StockMovement, ClaimRecord)      [เสร็จ 2026-12-19]
-Phase 4 — ผูกใบงานกับสต็อก + เติมของช่าง                                          <- ถัดไป
-Phase 5 — เครื่องยืม (LoanerLoan)
-Phase 6 — รายงาน + ส่งออก CSV/XLSX
-Phase 7 — QR ต่อเครื่อง (public + technician view)
-Phase 8 — สิทธิ์และการแสดงผลจริง
+Phase 4 — ผูกใบงานกับสต็อก + เติมของช่าง                                          [เสร็จ 2026-12-22]
+Phase 5 — เครื่องยืม (LoanerLoan)                                                  [เสร็จ 2026-12-22]
+Phase 6 — รายงาน + ส่งออก CSV/XLSX                                                  [เสร็จ 2026-12-22]
+Phase 7 — QR ต่อเครื่อง (public + technician view)                                  <- ถัดไป
+Phase 8 — สิทธิ์และการแสดงผลจริง                                                  [เสร็จ 2026-12-22]
 Phase 9 — Integration test, e2e, Docker Compose
 ```
 

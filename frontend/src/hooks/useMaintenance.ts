@@ -17,6 +17,8 @@ import type {
   MaintenanceCreateInput,
   MaintenanceEditInput,
   MaintenanceReviewInput,
+  StockReturnInput,
+  StockUseInput,
 } from '@/lib/validators';
 import { buildQuery } from '@/lib/utils';
 
@@ -108,4 +110,20 @@ export function addComponent(
   input: ComponentInput,
 ): Promise<ComponentLog> {
   return api.post<ComponentLog>(`/api/maintenance/${id}/components`, input);
+}
+
+/** POST /api/maintenance/[id]/stock-use (permission: stock:manage or maintenance:complete + assigned tech) */
+export function maintenanceStockUse(
+  id: number | string,
+  input: StockUseInput,
+): Promise<{ balance: { qty: number }; movement: { id: number; type: string } }> {
+  return api.post(`/api/maintenance/${id}/stock-use`, input);
+}
+
+/** POST /api/maintenance/[id]/stock-return (permission: stock:manage or maintenance:complete + assigned tech) */
+export function maintenanceStockReturn(
+  id: number | string,
+  input: StockReturnInput,
+): Promise<{ balance: { qty: number }; movement: { id: number; type: string } }> {
+  return api.post(`/api/maintenance/${id}/stock-return`, input);
 }

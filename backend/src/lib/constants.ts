@@ -58,3 +58,6 @@ export const STOCK_MOVEMENT_TYPES = [
 
 /** Supplier claim lifecycle. */
 export const CLAIM_STATUSES = ['PENDING', 'RECEIVED', 'REJECTED'] as const;
+
+/** Loaner loan lifecycle. */
+export const LOANER_STATUSES = ['LOANED', 'RETURNED', 'OVERDUE'] as const;

@@ -2,6 +2,7 @@ import {
   Boxes,
   Building2,
   ClipboardList,
+  CreditCard,
   FileText,
   KeyRound,
   LayoutDashboard,
@@ -14,7 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-import { has, hasRole } from '@/lib/permissions';
+import { has, hasRole, isAdmin } from '@/lib/permissions';
 import type { Permission, Role, SessionUser } from '@/lib/types';
 
 export interface NavItem {
@@ -56,6 +57,13 @@ export const NAV_ITEMS: NavItem[] = [
     permission: 'stock:view',
     testId: 'nav-claims',
   },
+  {
+    href: '/loaner-loans',
+    label: 'ยืม-คืนเครื่องยืม',
+    icon: CreditCard,
+    permission: 'loaner:manage',
+    testId: 'nav-loaner-loans',
+  },
   { href: '/locations', label: 'สถานที่', icon: MapPin, testId: 'nav-locations' },
   { href: '/customers', label: 'ลูกค้า', icon: Building2, testId: 'nav-customers' },
   { href: '/contracts', label: 'สัญญา', icon: FileText, testId: 'nav-contracts' },
@@ -85,4 +93,9 @@ export function navItemsForUser(user: UserLike): NavItem[] {
     if (item.permission && !has(user, item.permission)) return false;
     return true;
   });
+}
+
+/** รีเฟรชรายการเมนูให้ทันสมัย (call หลังจากการเปลี่ยนสิทธิ์) */
+export function revalidateNav(user: UserLike): NavItem[] {
+  return navItemsForUser(user);
 }

@@ -22,7 +22,8 @@ export type Permission =
   | 'customer:manage'
   | 'import:run'
   | 'stock:view'
-  | 'stock:manage';
+  | 'stock:manage'
+  | 'loaner:manage';
 
 // ─── Auth / Session ───────────────────────────────────────────────────────────
 
@@ -403,4 +404,61 @@ export interface ListParams {
   limit?: number;
   q?: string;
   [key: string]: string | number | boolean | undefined;
+}
+
+// ─── Reports (Phase 6) ──────────────────────────────────────────────────────
+
+export interface ReportSummary {
+  assets: {
+    total: number;
+    needsReview: number;
+    active: number;
+    retired: number;
+  };
+  maintenance: {
+    open: number;
+    inProgress: number;
+    completed: number;
+    reviewed: number;
+  };
+  stock: {
+    totalParts: number;
+    lowStockCount: number;
+  };
+  loaner: {
+    total: number;
+    loaned: number;
+    returned: number;
+    overdue: number;
+  };
+  generatedAt: string;
+}
+
+// ─── Loaner Loan (Phase 5) ──────────────────────────────────────────────────
+
+export type LoanerStatus = 'LOANED' | 'RETURNED' | 'OVERDUE';
+
+export interface LoanerLoan {
+  id: number;
+  assetId: number;
+  asset: Pick<Asset, 'id' | 'assetTag' | 'serialNumber' | 'model' | 'type'>;
+  technicianId: number;
+  technician: Pick<User, 'id' | 'name' | 'email'>;
+  loanedAt: string;
+  dueDate: string | null;
+  returnedAt: string | null;
+  status: LoanerStatus;
+  notes: string | null;
+  createdBy: number;
+  createdByUser: Pick<User, 'id' | 'name' | 'email'>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** สรุปยอดสำหรับหน้า dashboard loaner */
+export interface LoanerStats {
+  total: number;
+  loaned: number;
+  returned: number;
+  overdue: number;
 }

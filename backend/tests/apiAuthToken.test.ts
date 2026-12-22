@@ -66,7 +66,7 @@ describe('bearer token auth', () => {
     const res = await requireApiAuth(bearer('tec_admin'));
     expect(res.user.permissions).toContain('user:manage');
     expect(res.user.permissions).toContain('stock:manage');
-    expect(res.user.permissions).toHaveLength(12);
+    expect(res.user.permissions).toHaveLength(14);
   });
 
   it('rejects an unknown token with 401', async () => {

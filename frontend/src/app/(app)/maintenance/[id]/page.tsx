@@ -30,6 +30,8 @@ import {
   updateMaintenanceDetails,
   useMaintenanceDetail,
   useMaintenanceHistory,
+  maintenanceStockUse,
+  maintenanceStockReturn,
 } from '@/hooks/useMaintenance';
 import { useSession } from '@/hooks/useSession';
 import { has, isAdmin } from '@/lib/permissions';
@@ -38,6 +40,9 @@ import type {
   MaintenanceEditInput,
   MaintenanceReviewInput,
 } from '@/lib/validators';
+import { StockUseForm } from '@/components/maintenance/stock-use-form';
+import { StockReturnForm } from '@/components/maintenance/stock-return-form';
+import { StockMovementsPanel } from '@/components/maintenance/stock-movements-panel';
 
 function formatDate(value?: string | null): string {
   if (!value) return '—';
@@ -62,6 +67,8 @@ export default function MaintenanceDetailPage() {
   const [editOpen, setEditOpen] = React.useState(false);
   const [reviewOpen, setReviewOpen] = React.useState(false);
   const [reviewApproved, setReviewApproved] = React.useState(true);
+  const [stockUseOpen, setStockUseOpen] = React.useState(false);
+  const [stockReturnOpen, setStockReturnOpen] = React.useState(false);
 
   async function runClaim() {
     if (!log) return;
@@ -113,6 +120,30 @@ export default function MaintenanceDetailPage() {
     }
   }
 
+  async function handleStockUse(values: Parameters<typeof maintenanceStockUse>[1]) {
+    if (!log) return;
+    try {
+      await maintenanceStockUse(log.id, values);
+      toast.success('เบิกวัสดุสำเร็จ');
+      setStockUseOpen(false);
+      await mutate();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'เบิกวัสดุไม่สำเร็จ');
+    }
+  }
+
+  async function handleStockReturn(values: Parameters<typeof maintenanceStockReturn>[1]) {
+    if (!log) return;
+    try {
+      await maintenanceStockReturn(log.id, values);
+      toast.success('คืนวัสดุสำเร็จ');
+      setStockReturnOpen(false);
+      await mutate();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'คืนวัสดุไม่สำเร็จ');
+    }
+  }
+
   if (isLoading) return <LoadingState />;
   if (error) {
     return (
@@ -138,6 +169,14 @@ export default function MaintenanceDetailPage() {
     isAssignedTech;
   const canReview = log.status === 'COMPLETED' && isAdmin(user);
   const canEdit = has(user, 'maintenance:edit') && (isAdmin(user) || isAssignedTech);
+  const canStockUse =
+    (log.status === 'OPEN' || log.status === 'IN_PROGRESS') &&
+    (has(user, 'stock:manage') ||
+      (has(user, 'maintenance:complete') && isAssignedTech));
+  const canStockReturn =
+    log.status === 'COMPLETED' &&
+    (has(user, 'stock:manage') ||
+      (has(user, 'maintenance:complete') && isAssignedTech));
 
   const infoRows: { label: string; value: React.ReactNode }[] = [
     {
@@ -255,6 +294,21 @@ export default function MaintenanceDetailPage() {
               แก้ไขรายละเอียด
             </Button>
           ) : null}
+
+          {canStockUse ? (
+            <Button
+              data-testid="maintenance-stock-use-button"
+              onClick={() => setStockUseOpen(true)}
+            >
+              เบิกวัสดุ
+            </Button>
+          ) : null}
+
+          {canStockReturn ? (
+            <Button variant="outline" data-testid="maintenance-stock-return-button" onClick={() => setStockReturnOpen(true)}>
+              คืนวัสดุ
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -367,6 +421,38 @@ export default function MaintenanceDetailPage() {
             approved={reviewApproved}
             onSubmit={handleReview}
             onCancel={() => setReviewOpen(false)}
+          />
+        </DialogContent>
+      </Dialog>
+
+      <StockMovementsPanel maintenanceId={log.id} />
+
+      <Dialog open={stockUseOpen} onOpenChange={setStockUseOpen}>
+        <DialogContent className="max-h-[90vh] w-[calc(100vw-2rem)] max-w-md overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>เบิกวัสดุสำหรับงานซ่อม</DialogTitle>
+            <DialogDescription>เลือกวัสดุ/อะไหล่และจำนวนที่ต้องการเบิกจากคลัง</DialogDescription>
+          </DialogHeader>
+          <StockUseForm
+            onSubmit={async (values) => {
+              await maintenanceStockUse(log.id, values);
+            }}
+            onCancel={() => setStockUseOpen(false)}
+          />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={stockReturnOpen} onOpenChange={setStockReturnOpen}>
+        <DialogContent className="max-h-[90vh] w-[calc(100vw-2rem)] max-w-md overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>คืนวัสดุเข้าคลัง</DialogTitle>
+            <DialogDescription>คืนวัสดุที่เหลือจากงานซ่อมกลับเข้าคลัง</DialogDescription>
+          </DialogHeader>
+          <StockReturnForm
+            onSubmit={async (values) => {
+              await maintenanceStockReturn(log.id, values);
+            }}
+            onCancel={() => setStockReturnOpen(false)}
           />
         </DialogContent>
       </Dialog>

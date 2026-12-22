@@ -501,3 +501,45 @@ export const claimSchema = z.object({
 
 export type ClaimInput = z.infer<typeof claimSchema>;
 export type ClaimFormValues = z.input<typeof claimSchema>;
+
+// ─── Loaner Loan (Phase 5, mirror backend) ──────────────────────────────────
+
+export const loanerLoanSchema = z.object({
+  assetId:     requiredPositiveInt('กรุณาเลือกครุภัณฑ์ที่ให้ยืม'),
+  technicianId: requiredPositiveInt('กรุณาเลือกช่างที่ยืม'),
+  dueDate:     optionalDate(),
+  notes:       optionalText(1000),
+});
+
+export type LoanerLoanInput = z.infer<typeof loanerLoanSchema>;
+export type LoanerLoanFormValues = z.input<typeof loanerLoanSchema>;
+
+export const loanerReturnSchema = z.object({
+  notes: optionalText(1000),
+});
+
+export type LoanerReturnInput = z.infer<typeof loanerReturnSchema>;
+export type LoanerReturnFormValues = z.input<typeof loanerReturnSchema>;
+
+// ─── Job stock use / return (Phase 4, mirror backend src/lib/schemas.ts) ──────
+
+export const stockUseSchema = z.object({
+  partId:     requiredPositiveInt('กรุณาเลือกวัสดุ/อะไหล่'),
+  locationId: requiredPositiveInt('กรุณาเลือกที่เก็บ'),
+  qty:        requiredQty('กรุณากรอกจำนวน'),
+  reason:     optionalText(1000),
+});
+
+export type StockUseInput = z.infer<typeof stockUseSchema>;
+export type StockUseValues = z.input<typeof stockUseSchema>;
+
+export const stockReturnSchema = z.object({
+  partId:     requiredPositiveInt('กรุณาเลือกวัสดุ/อะไหล่'),
+  locationId: requiredPositiveInt('กรุณาเลือกที่เก็บ'),
+  qty:        requiredQty('กรุณากรอกจำนวน'),
+  unitCost:   optionalMoney2,
+  reason:     optionalText(1000),
+});
+
+export type StockReturnInput = z.infer<typeof stockReturnSchema>;
+export type StockReturnValues = z.input<typeof stockReturnSchema>;

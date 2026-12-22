@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { AssetForm, toAssetFormValues } from '@/components/assets/asset-form';
 import { ASSET_TYPE_LABELS } from '@/components/assets/asset-table';
 import { PageCounterPanel } from '@/components/assets/page-counter-panel';
+import { QrCodeGenerator } from '@/components/QrCode';
 import { EmptyState, ErrorState, LoadingState } from '@/components/shared/states';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -25,7 +26,7 @@ import {
   useAsset,
 } from '@/hooks/useAssets';
 import { useSession } from '@/hooks/useSession';
-import { has } from '@/lib/permissions';
+import { has, isAdmin } from '@/lib/permissions';
 import type { AssetInput } from '@/lib/validators';
 
 function formatDate(value?: string | null): string {
@@ -43,6 +44,13 @@ export default function AssetDetailPage() {
 
   const [editOpen, setEditOpen] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
+  const [qrcodeOpen, setQrcodeOpen] = React.useState(false);
+
+  if (!asset) {
+    return <EmptyState title="ไม่พบครุภัณฑ์" description="ครุภัณฑ์นี้อาจถูกลบไปแล้ว" />;
+  }
+
+  const qrcodeValue = `${asset.assetTag ?? 'N/A'} | ${asset.serialNumber ?? 'N/A'} | ${asset.type ?? 'N/A'}`;
 
   async function runAction(action: () => Promise<unknown>, successMessage: string) {
     setBusy(true);
@@ -50,6 +58,26 @@ export default function AssetDetailPage() {
       await action();
       toast.success(successMessage);
       await mutate();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'ดำเนินการไม่สำเร็จ');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleQrcode() {
+    if (!asset) return;
+    setBusy(true);
+    try {
+      let qrcodeValue: string;
+      if (has(user, 'asset:edit') || isAdmin(user)) {
+        // เทคนิค/แอดมิน: ดูข้อมูลครบถ้วน
+        qrcodeValue = `${asset.assetTag ?? 'N/A'} | ${asset.serialNumber ?? 'N/A'} | ${asset.type ?? 'N/A'}`;
+      } else {
+        // ลูกค้า/ผู้เยี่ยมชม: ดูข้อมูลพื้นฐานเท่านั้น
+        qrcodeValue = `${asset.assetTag ?? 'N/A'} | ${asset.type ?? 'N/A'}`;
+      }
+      setQrcodeOpen(true);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'ดำเนินการไม่สำเร็จ');
     } finally {
@@ -179,6 +207,8 @@ export default function AssetDetailPage() {
           </dl>
         </CardContent>
       </Card>
+
+      <QrCodeGenerator value={qrcodeValue} width={300} height={300} />
 
       <PageCounterPanel assetId={asset.id} />
 

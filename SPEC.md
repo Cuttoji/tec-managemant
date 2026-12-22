@@ -102,6 +102,7 @@ flowchart LR
 | `StockLot` | `partId, locationId, receivedAt, qtyRemaining, unitCost Decimal(12,2), sourceLotId?` | index `[partId,locationId,receivedAt]`,`sourceLotId`; ใช้คิดต้นทุน FIFO |
 | `StockMovement` | `type, partId, locationId, qty, balanceAfter, unitCost?, lotId?, maintenanceId?, transferGroupId?, reason?, createdBy, createdAt` | index `[partId,createdAt]`,`[locationId,createdAt]`,`transferGroupId`; **สมุดเคลื่อนไหว ห้ามแก้/ลบ** |
 | `ClaimRecord` | `claimNo, supplierName, partId, qty, sentAt, receivedAt?, status, note?, createdBy` | index `status`,`partId`; เฉพาะ `Part.kind = PART` |
+| `LoanerLoan` | `assetId, technicianId, loanedAt, dueDate?, returnedAt?, status, notes?, createdBy, createdAt, updatedAt` | index `assetId`,`technicianId`,`status`; FK assetId → `Asset`, technicianId/createdBy → `User` (Phase 5) |
 | `ImportLog` | `filename, filePath, parsed, unmatchedCount, createdBy` | — |
 | `AuditLog` | `userId, action, targetType, targetId, before, after, ip, userAgent` | index `[targetType,targetId]`,`userId`,`createdAt` |
 | `ApiToken` | `name, tokenHash, prefix, userId, isActive, lastUsedAt, expiresAt, createdAt` | unique `tokenHash`; index `userId` |
@@ -113,7 +114,7 @@ flowchart LR
 - `MaintenanceStatus`: `OPEN` → `IN_PROGRESS` → `COMPLETED` → `REVIEWED` (reject จาก COMPLETED → กลับ OPEN)
 - `PartKind`: `PART` (อะไหล่เคลม) | `CONSUMABLE` (toner/drum — คิดต้นทุน FIFO)
 - `StockLocationType`: `CENTRAL` | `TECHNICIAN`
-- `StockMovementType`: `RECEIVE` | `TRANSFER_OUT` | `TRANSFER_IN` | `ADJUST` | `JOB_USE` | `JOB_RETURN` | `CLAIM_RECEIVE` (Phase 3 ใช้ RECEIVE/TRANSFER_*/ADJUST/CLAIM_RECEIVE; JOB_* อยู่ใน Phase 4)
+- `StockMovementType`: `RECEIVE` | `TRANSFER_OUT` | `TRANSFER_IN` | `ADJUST` | `JOB_USE` | `JOB_RETURN` | `CLAIM_RECEIVE` (Phase 3 ใช้ RECEIVE/TRANSFER_*/ADJUST/CLAIM_RECEIVE; JOB_* เพิ่มใน Phase 4 — ผูกใบงานกับสต็อก)
 - `ClaimStatus`: `PENDING` → `RECEIVED` | `REJECTED`
 
 ## 6. สัญญา API
@@ -206,6 +207,12 @@ Response ผิดพลาด: `{ "error": string }` หรือ `{ "error": "
 | `GET /api/stock/low` | auth (`stock:view`) | — | รายการคลังกลางที่ `qty <= minQty` (เฉพาะ part ที่ตั้ง minQty) |
 | `GET/POST /api/claims` | GET: auth (`stock:view`) / POST: `stock:manage` | `createClaimSchema` (POST) | เฉพาะ `Part.kind = PART` |
 | `GET/PATCH /api/claims/[id]` | GET: auth / PATCH: `stock:manage` | `updateClaimSchema` (PATCH) | เปลี่ยนสถานะเป็น `RECEIVED` → รับเข้าคลังกลางเป็น `CLAIM_RECEIVE` (ไม่มีต้นทุน) |
+| `POST /api/maintenance/[id]/stock-use` | `stock:manage` หรือ (`maintenance:complete` + ช่างผู้รับงาน) | `stockUseSchema` (Phase 4) | เบิกสต็อกใช้ในงานซ่อม (`JOB_USE`); งานต้องอยู่ `OPEN`/`IN_PROGRESS` |
+| `POST /api/maintenance/[id]/stock-return` | `stock:manage` หรือ (`maintenance:complete` + ช่างผู้รับงาน) | `stockReturnSchema` (Phase 4) | คืนสต็อกหลังจบงาน (`JOB_RETURN`); CONSUMABLE ต้องมี `unitCost` |
+| `POST /api/loaner-loans` | `loaner:manage` | `createLoanerLoanSchema` (Phase 5) | สร้างรายการยืมเครื่องยืม (สถานะ `LOANED`) |
+| `GET/PATCH/DELETE /api/loaner-loans/[id]` | GET: auth / PATCH-DELETE: `loaner:manage` | `updateLoanerLoanSchema` (PATCH) | ดู/แก้ไข/ลบรายการยืมเครื่องยืม |
+| `POST /api/loaner-loans/[id]/return` | `loaner:manage` | `returnLoanerLoanSchema` (Phase 5) | คืนเครื่องยืม (สถานะ `RETURNED`, บันทึก `returnedAt`) |
+| `GET /api/reports/summary` | auth | — (Phase 6) | สรุปรายงานทุกโมดูล: ครัวภัณฑ์, งานซ่อม, สต็อก, เครื่องยืม + generatedAt |
 
 > "✅ แก้แล้ว" = งานรอบ 1 ปิดประเด็นนั้นและ Planner อัปเดตตารางนี้ตามผลจริงแล้ว
 > หมายเหตุ: `POST /api/assets` และ `POST /api/maintenance` ยังใช้ `requireApiAdmin` (บทบาท ADMIN) ตามเดิม
@@ -228,8 +235,9 @@ Response ผิดพลาด: `{ "error": string }` หรือ `{ "error": "
 | `import:run` | ✅ | ❌ | นำเข้า BRAdmin |
 | `stock:view` | ✅ | ✅ | ดูข้อมูลสต็อก (ทุกคนที่ล็อกอิน) |
 | `stock:manage` | ✅ | ❌ | รับเข้า/โอน/ปรับยอด/เคลม/จัดการ parts (มอบให้ผู้ดูแลคลังได้) |
+| `loaner:manage` | ✅ | ❌ | ยืม-คืนเครื่องยืม (มอบให้ช่างได้) |
 
-อ้างอิง: [backend/src/lib/rbac.ts](backend/src/lib/rbac.ts) — ADMIN ผ่านทุก permission โดยอัตโนมัติที่ `requireApiPermission`; `GRANTABLE_PERMISSIONS = ['asset:edit','location:manage','stock:manage']`
+อ้างอิง: [backend/src/lib/rbac.ts](backend/src/lib/rbac.ts) — ADMIN ผ่านทุก permission โดยอัตโนมัติที่ `requireApiPermission`; `GRANTABLE_PERMISSIONS = ['asset:edit','location:manage','stock:manage','loaner:manage']`
 
 > Phase 2: การแก้/ลบเลขหน้าเดิม (`PATCH/DELETE /api/assets/[id]/page-counters/[counterId]`) และการบันทึกด้วย `recordedAt` ย้อนหลัง = **ADMIN เท่านั้น + เขียน audit log**
 > Phase 3: การเปลี่ยนสต็อก (`receive`/`transfer`/`adjust`) และการเปลี่ยนสถานะเคลม = `stock:manage` + เขียน audit log เสมอ; ทุกการเปลี่ยนสต็อกอยู่ใน `db.$transaction` เดียวกันกับ lot/balance/movement และยอดห้ามติดลบ (`updateMany ... where qty >= n` → ไม่ผ่าน = 409)

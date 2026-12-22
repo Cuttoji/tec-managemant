@@ -38,6 +38,8 @@ model User {
   stockLocation   StockLocation?
   stockMovements  StockMovement[]
   claimRecords    ClaimRecord[]
+  loanerLoans     LoanerLoan[] @relation("LoanerLoanTechnician")
+  loanerLoansCreated LoanerLoan[] @relation("LoanerLoanCreator")
 }
 
 // ─── API token (machine-to-machine) ───────────────────────────────────────────
@@ -202,6 +204,7 @@ model Asset {
   pageCounters    PageCounterLog[]
   maintenanceLogs MaintenanceLog[]
   loanedInLogs    MaintenanceLog[] @relation("LoanerAsset")
+  loanerLoans   LoanerLoan[] @relation("LoanerAssetLoan")
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 
@@ -433,6 +436,32 @@ model ClaimRecord {
 }
 
 // ─── Import / Audit ───────────────────────────────────────────────────────────
+
+// ─── Loaner Loan (Phase 5) ────────────────────────────────────────────────────
+// LoanerStatus: LOANED | RETURNED | OVERDUE
+// ติดตามการยืม-คืนครุภัณฑ์สำรอง (เครื่องยืม) ให้ช่าง แยกจากฟิลด์ loaner*
+// ใน MaintenanceLog ซึ่งใช้เฉพาะในบริบทงานซ่อม einzelnen งาน
+
+model LoanerLoan {
+  id          Int      @id @default(autoincrement())
+  assetId     Int
+  asset       Asset    @relation("LoanerAssetLoan", fields: [assetId], references: [id], onDelete: Restrict)
+  technicianId Int
+  technician  User     @relation("LoanerLoanTechnician", fields: [technicianId], references: [id], onDelete: Restrict)
+  loanedAt    DateTime @default(now())
+  dueDate     DateTime?
+  returnedAt  DateTime?
+  status      String   @default("LOANED") // LOANED | RETURNED | OVERDUE
+  notes       String?  @db.Text
+  createdBy   Int
+  createdByUser User   @relation("LoanerLoanCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([assetId])
+  @@index([technicianId])
+  @@index([status])
+}
 
 model ImportLog {
   id             Int      @id @default(autoincrement())

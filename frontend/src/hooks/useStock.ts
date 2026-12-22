@@ -24,7 +24,7 @@ import type {
 } from '@/lib/validators';
 
 /** สร้าง querystring จาก object (ข้ามค่า undefined/null/ค่าว่าง) */
-function toQuery(params: Record<string, string | number | boolean | undefined | null>): string {
+export function toQuery(params: Record<string, string | number | boolean | undefined | null>): string {
   const sp = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (value === undefined || value === null || value === '') continue;
@@ -103,6 +103,7 @@ export function useStockMovements(
     partId?: number;
     locationId?: number;
     type?: StockMovementType;
+    maintenanceId?: number;
     page?: number;
     limit?: number;
   } = {},
@@ -111,6 +112,7 @@ export function useStockMovements(
     partId: options.partId,
     locationId: options.locationId,
     type: options.type,
+    maintenanceId: options.maintenanceId,
     page: options.page,
     limit: options.limit,
   });

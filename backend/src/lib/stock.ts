@@ -219,6 +219,141 @@ export async function transferStock(tx: StockTx, input: TransferInput) {
   return { transferGroupId, out, inn };
 }
 
+// ─── Job stock use / return (Phase 4) ─────────────────────────────────────────
+
+export interface JobUseInput {
+  partId: number;
+  locationId: number;
+  /** Units taken out of stock (positive number; stored as negative movement). */
+  qty: number;
+  maintenanceId: number;
+  reason?: string | null;
+  createdBy: number;
+}
+
+/** Deduct `qty` units from `locationId` for use in a maintenance job (JOB_USE).
+ *  CONSUMABLE parts are consumed oldest-lot-first (FIFO). Balance may not go negative. */
+export async function useStockForJob(tx: StockTx, input: JobUseInput) {
+  const { partId, locationId, qty, maintenanceId, createdBy } = input;
+  if (!Number.isInteger(qty) || qty <= 0) throw new ApiError(400, 'qty must be a positive integer');
+
+  const part = await tx.part.findUnique({ where: { id: partId }, select: { id: true, kind: true } });
+  if (!part) throw new ApiError(404, 'Part not found');
+
+  const maintenance = await tx.maintenanceLog.findUnique({ where: { id: maintenanceId }, select: { id: true, status: true } });
+  if (!maintenance) throw new ApiError(404, 'Maintenance job not found');
+  if (!['OPEN', 'IN_PROGRESS'].includes(maintenance.status)) {
+    throw new ApiError(409, 'Cannot use stock on a completed or reviewed job');
+  }
+
+  const isConsumable = part.kind === 'CONSUMABLE';
+
+  // 1) Atomically decrement balance; 0 rows = not enough stock.
+  const dec = await tx.stockBalance.updateMany({
+    where: { partId, locationId, qty: { gte: qty } },
+    data:  { qty: { decrement: qty } },
+  });
+  if (dec.count === 0) throw new ApiError(409, 'Insufficient stock at this location');
+
+  const balance = await tx.stockBalance.findUnique({
+    where: { partId_locationId: { partId, locationId } },
+  });
+
+  // 2) CONSUMABLE — consume oldest lots first (FIFO).
+  if (isConsumable) {
+    const lots = await tx.stockLot.findMany({
+      where:   { partId, locationId, qtyRemaining: { gt: 0 } },
+      orderBy: [{ receivedAt: 'asc' }, { id: 'asc' }],
+    });
+    let remaining = qty;
+    for (const lot of lots) {
+      if (remaining <= 0) break;
+      const take = Math.min(lot.qtyRemaining, remaining);
+      await tx.stockLot.update({
+        where: { id: lot.id },
+        data:  { qtyRemaining: { decrement: take } },
+      });
+      remaining -= take;
+    }
+    if (remaining > 0) throw new ApiError(409, 'Insufficient lot quantity at this location');
+  }
+
+  const movement = await tx.stockMovement.create({
+    data: {
+      type:          'JOB_USE',
+      partId,
+      locationId,
+      qty:           -qty,
+      balanceAfter:  balance?.qty ?? 0,
+      maintenanceId,
+      reason:        input.reason ?? null,
+      createdBy,
+    },
+  });
+
+  return { balance, movement };
+}
+
+export interface JobReturnInput {
+  partId: number;
+  locationId: number;
+  qty: number;
+  maintenanceId: number;
+  unitCost?: number | null;
+  reason?: string | null;
+  createdBy: number;
+}
+
+/** Return `qty` units to stock after a job (JOB_RETURN).
+ *  CONSUMABLE parts open a new FIFO lot and require a unit cost. */
+export async function returnStockForJob(tx: StockTx, input: JobReturnInput) {
+  const { partId, locationId, qty, maintenanceId, createdBy } = input;
+  if (!Number.isInteger(qty) || qty <= 0) throw new ApiError(400, 'qty must be a positive integer');
+
+  const part = await tx.part.findUnique({ where: { id: partId }, select: { id: true, kind: true } });
+  if (!part) throw new ApiError(404, 'Part not found');
+
+  const maintenance = await tx.maintenanceLog.findUnique({ where: { id: maintenanceId }, select: { id: true } });
+  if (!maintenance) throw new ApiError(404, 'Maintenance job not found');
+
+  const isConsumable = part.kind === 'CONSUMABLE';
+  const unitCost = input.unitCost ?? null;
+  if (isConsumable && unitCost === null) {
+    throw new ApiError(400, 'unitCost is required for CONSUMABLE parts');
+  }
+
+  let lotId: number | null = null;
+  if (isConsumable) {
+    const lot = await tx.stockLot.create({
+      data: { partId, locationId, qtyRemaining: qty, unitCost: unitCost as number },
+    });
+    lotId = lot.id;
+  }
+
+  const balance = await tx.stockBalance.upsert({
+    where:  { partId_locationId: { partId, locationId } },
+    update: { qty: { increment: qty } },
+    create: { partId, locationId, qty },
+  });
+
+  const movement = await tx.stockMovement.create({
+    data: {
+      type:          'JOB_RETURN',
+      partId,
+      locationId,
+      qty,
+      balanceAfter:  balance.qty,
+      unitCost:      isConsumable ? (unitCost as number) : null,
+      lotId,
+      maintenanceId,
+      reason:        input.reason ?? null,
+      createdBy,
+    },
+  });
+
+  return { balance, lotId, movement };
+}
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 /** The single central warehouse (CENTRAL) location, or null when missing. */

@@ -4,7 +4,7 @@
  */
 import { z } from 'zod';
 import { GRANTABLE_PERMISSIONS } from './rbac';
-import { ASSET_TYPES, MAX_PAGE_COUNTER, PART_KINDS, CLAIM_STATUSES } from './constants';
+import { ASSET_TYPES, MAX_PAGE_COUNTER, PART_KINDS, CLAIM_STATUSES, LOANER_STATUSES } from './constants';
 
 // ─── Auth ─────────────────────────────────────────────────────────────────────
 export const loginSchema = z.object({
@@ -302,6 +302,23 @@ export const createClaimSchema = z.object({
   note:         z.string().max(5000).optional().nullable(),
 });
 
+// ─── Job stock use / return (Phase 4) ───────────────────────────────────────
+
+export const stockUseSchema = z.object({
+  partId:     z.number().int().positive(),
+  locationId: z.number().int().positive(),
+  qty:        qtySchema,
+  reason:     z.string().max(1000).optional().nullable(),
+});
+
+export const stockReturnSchema = z.object({
+  partId:     z.number().int().positive(),
+  locationId: z.number().int().positive(),
+  qty:        qtySchema,
+  unitCost:   money2Schema.optional().nullable(),
+  reason:     z.string().max(1000).optional().nullable(),
+});
+
 export const updateClaimSchema = z
   .object({
     status:     z.enum(CLAIM_STATUSES).optional(),
@@ -312,3 +329,25 @@ export const updateClaimSchema = z
     (v) => v.status !== undefined || v.receivedAt !== undefined || v.note !== undefined,
     { message: 'at least one field is required' },
   );
+
+// ─── Loaner Loan (Phase 5) ──────────────────────────────────────────────────
+
+export const createLoanerLoanSchema = z.object({
+  assetId:      z.number().int().positive(),
+  technicianId: z.number().int().positive(),
+  dueDate:      isoDateSchema.optional().nullable(),
+  notes:        z.string().max(5000).optional().nullable(),
+});
+
+export const updateLoanerLoanSchema = z.object({
+  dueDate:  isoDateSchema.optional().nullable(),
+  notes:    z.string().max(5000).optional().nullable(),
+  status:   z.enum(LOANER_STATUSES).optional(),
+}).refine(
+  (v) => v.dueDate !== undefined || v.notes !== undefined || v.status !== undefined,
+  { message: 'at least one field is required' },
+);
+
+export const returnLoanerLoanSchema = z.object({
+  notes: z.string().max(5000).optional().nullable(),
+});
