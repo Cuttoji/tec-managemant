@@ -1,130 +1,81 @@
 # Tec Manage
 
-Tec Manage is a **full-stack web application** (Next.js) for asset management and maintenance tracking. The repository contains two npm workspaces: `backend/` (REST API and Prisma/MySQL) and `frontend/` (Next.js UI). Both are actively developed in this repository.
+Repair jobs, rental printers, meters, billing and spare parts for one shop. One Next.js app in [`web/`](web/).
+What each page does, for staff: [SYSTEM_SPEC.md](SYSTEM_SPEC.md) (Thai).
 
-## Overview
+`backend/` and `frontend/` are the previous system (its README: `git show 97a9b5d:README.md`), kept until the shop is sure it no longer needs them. The shop moved to the new app on 2026-12-29. The old database `tec_management` is no longer on the MySQL server; its last backup is `backend/backups/tec_management_before_20261229.sql`, which is not in git. Copy it somewhere safe before deleting `backend/`.
 
-Tec Manage helps manage:
-
-- equipment and asset records
-- maintenance schedules and work orders
-- spare parts and consumable stock (central warehouse and technician stock, FIFO costing, supplier claims)
-- user authentication and authorization
-- CSV/XML import workflows for asset data
-- dashboard reporting and operational visibility
-
-## Tech Stack
-
-- API: Next.js (App Router) Route Handlers, TypeScript
-- Database: MySQL (Prisma)
-- Auth: NextAuth (Credentials + JWT)
-- Validation: Zod
-- Tests: Vitest
-
-## Project Structure
-
-```text
-.
-├── package.json
-├── backend/              # API, Prisma schema/migrations, and API tests
-│   ├── src/
-│   │   ├── app/api/      # REST API route handlers
-│   │   ├── lib/          # shared server logic (auth, rbac, db, validation)
-│   │   └── proxy.ts      # auth gate (returns 401 JSON)
-│   └── prisma/           # schema + migrations + seed
-├── frontend/             # Web UI, component tests, and Playwright e2e
-└── README.md
-```
-
-Current inventory: 41 backend API route files, 11 backend test files (123 tests), 36 frontend unit-test files (232 tests), and 2 Playwright e2e spec files. Notifications remain on hold per the project plan.
-
-## Services and Ports
-
-| Service | URL / Port | Purpose |
+| | Address | Database |
 | --- | --- | --- |
-| MySQL | localhost:3002 | Main database |
-| Backend API | http://localhost:3001 | REST API (Next.js Route Handlers) |
-| Frontend UI | http://localhost:3000 | Web UI (Next.js) |
+| New app, development | http://localhost:3100 | `tec_manage_v2` |
+| New app, production | http://localhost:3000 | `tec_manage_v2` |
+| Previous system | http://localhost:3000 and :3001 | `tec_management` |
 
-## Prerequisites
+The new app in production and the previous frontend both use port 3000, so only one can run.
 
-- Node.js 18+
-- npm
-- MySQL server
+## Set up
 
-## Manual Local Development
+Needs Node.js 24 and MySQL 8 or MariaDB 10.4+.
 
-### 1) Install dependencies
+1. Create the database and give the app's user access. Use the host your user already has (`SELECT user, host FROM mysql.user`):
+
+   ```sql
+   CREATE DATABASE tec_manage_v2 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   GRANT ALL ON tec_manage_v2.* TO 'appuser'@'localhost';
+   ```
+
+2. Copy `web/.env.example` to `web/.env` and fill it in.
+
+3. Install and create the tables:
+
+   ```bash
+   cd web
+   npm ci
+   npm run migrate
+   ```
+
+4. Fill the database, one of:
+
+   - `node scripts/import-old.mjs` copies users, customers, contracts, machines and meter readings from the previous system. It only reads the old database (address from `OLD_DATABASE_URL`, or `backend/.env.local`, or `backend/.env`). Old passwords keep working. Run it before anyone uses the new app.
+   - `npm run seed` with `SEED_EMAIL` and `SEED_PASSWORD` creates the first admin of an empty system.
+
+5. `npm run dev`, or for production `npm run build` and `npm start`.
+
+## Docker
+
+From `web/`, copy `.env.docker.example` to `.env.docker`, fill it in, then:
 
 ```bash
-npm install
+docker compose --env-file .env.docker up -d --build
 ```
 
-### 2) Start the app
+This starts MySQL, creates the tables and serves the app on port 3000. To fill the database, run one of the two scripts in the `migrate` service:
 
 ```bash
-# Backend API — http://localhost:3001
-cd backend
-npm run dev
-
-# Frontend UI — http://localhost:3000 (separate terminal)
-cd frontend
-npm run dev
+docker compose --env-file .env.docker run --rm -e OLD_DATABASE_URL=mysql://user:password@host.docker.internal:3002/old_database migrate node scripts/import-old.mjs
+docker compose --env-file .env.docker run --rm -e SEED_EMAIL=... -e SEED_PASSWORD=... migrate node prisma/seed.mjs
 ```
 
-## Environment Variables
+The compose file in the repository root belongs to the previous system.
 
-Copy the relevant example files to local `.env` files; do not commit local env files.
+## QR labels and LINE
 
-### backend (`backend/.env.example`)
+- Set `APP_URL` to an https address that customers can open **before** printing labels. The address is part of the QR code.
+- LINE needs its own official account for staff, never the one customers follow. Put its token and secret in `.env`; the steps are on the settings page. The webhook is `/api/line/webhook`.
 
-- `DATABASE_URL=mysql://<user>:<password>@localhost:3002/<database>`
-- `NEXTAUTH_URL=http://localhost:3001`
-- `AUTH_URL=http://localhost:3000` (frontend origin)
-- `AUTH_SECRET`
-- `NEXTAUTH_SECRET`
-- `ALLOW_SELF_REGISTER` (defaults to `false`; set to `true` only to enable public registration)
-- `IMPORT_DIR` (optional; defaults to `backend/imports`)
-- `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` (used by `npm run seed`; defaults to `admin@demo.com`/`demo1234`)
-- `MAX_PAGE_COUNTER` (optional; rejects page counter values above this threshold)
+## Back up
 
-### frontend (`frontend/.env.example`)
+The database, and the photos in `web/uploads` (or `UPLOAD_DIR`; in Docker the `uploads` volume).
 
-- `BACKEND_URL` (defaults in the example to `http://127.0.0.1:3001`)
-- Optional Playwright settings: `E2E_BASE_URL`, `E2E_NO_SERVER`
+## Checks
 
-`NODE_ENV` and `CI` are conventional runtime/CI variables, not application secrets. `DOCKER_BUILD` is only needed when building the backend's standalone container output.
-
-## Common Commands
-
-### Backend
+From `web/`:
 
 ```bash
-cd backend
-npm run dev
+npm run type-check
+npm run lint
+npm test
 npm run build
-npm run lint
-npm run type-check
-npm test
 ```
 
-### Frontend
-
-```bash
-cd frontend
-npm run dev
-npm run lint
-npm run type-check
-npm test
-npm run test:e2e
-```
-
-## Notes
-
-- The root package defines npm workspaces for `backend` and `frontend`.
-- Prisma schema and seed scripts live in `backend/prisma`, and the app is set up to work with MySQL.
-- Bradmin CSV/XML import parsing lives in `backend/src/lib/bradminParser.ts` and `backend/src/lib/bradminCsvParser.ts`; authentication is in `backend/src/lib/auth.ts`.
-
-## License
-
-This project does not currently declare a license. Add one if you plan to distribute or publish the repository.
+`npm test` covers the rules without a database. Set `TEST_DATABASE_URL` to a database whose name ends in `_test` to run the repair, stock and meter tests too. **They empty that database.**

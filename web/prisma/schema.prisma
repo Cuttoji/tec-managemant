@@ -1,0 +1,364 @@
+// Dates typed @db.Date hold a Thai calendar day as UTC midnight. DateTime holds an instant.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── People ──────────────────────────────────────────────────────────────────
+
+model User {
+  id                 Int      @id @default(autoincrement())
+  email              String   @unique
+  name               String
+  passwordHash       String
+  role               String   @default("TECHNICIAN") // ADMIN | TECHNICIAN
+  // Extra rights an admin can give a technician.
+  canEditAssets      Boolean  @default(false)
+  canManageLocations Boolean  @default(false)
+  canManageStock     Boolean  @default(false)
+  isActive           Boolean  @default(true)
+  // Raised on a password reset or deactivation, which ends every open session.
+  sessionVersion     Int      @default(1)
+  createdAt          DateTime @default(now())
+
+  assetsAdded   Asset[]
+  readings      MeterReading[]
+  imports       ImportLog[]
+  repairs       RepairJob[]     @relation("RepairTechnician")
+  repairsOpened RepairJob[]     @relation("RepairOpener")
+  repairsPassed RepairJob[]     @relation("RepairReviewer")
+  repairEvents  RepairEvent[]
+  images        Image[]
+  stockLocation StockLocation?
+  movements     StockMovement[]
+  claims        Claim[]
+  auditLogs     AuditLog[]
+}
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  userId     Int? // null: a customer or the system
+  user       User?    @relation(fields: [userId], references: [id])
+  action     String
+  targetType String
+  targetId   Int?
+  changes    String?  @db.LongText // JSON: [{ field, from, to }]
+  createdAt  DateTime @default(now())
+
+  @@index([targetType, createdAt])
+  @@index([createdAt])
+}
+
+// ─── Customers ───────────────────────────────────────────────────────────────
+
+model Customer {
+  id          Int      @id @default(autoincrement())
+  name        String
+  contactName String?
+  phone       String?
+  email       String?
+  address     String?  @db.Text
+  notes       String?  @db.Text
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  locations Location[]
+  contracts Contract[]
+  assets    Asset[]
+  repairs   RepairJob[]
+
+  @@index([name])
+}
+
+model Location {
+  id         Int       @id @default(autoincrement())
+  name       String
+  customerId Int?
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: Restrict)
+
+  assets Asset[]
+}
+
+model Contract {
+  id         Int       @id @default(autoincrement())
+  customerId Int
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  name       String
+  startDate  DateTime  @db.Date
+  endDate    DateTime? @db.Date
+  notes      String?   @db.Text
+
+  rates  ContractRate[]
+  assets Asset[]
+
+  @@index([startDate, endDate])
+}
+
+model ContractRate {
+  id          Int       @id @default(autoincrement())
+  contractId  Int
+  contract    Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  priceBw     Decimal   @db.Decimal(12, 4)
+  priceColor  Decimal   @db.Decimal(12, 4)
+  monthlyRent Decimal   @default(0) @db.Decimal(12, 2)
+  startDate   DateTime  @db.Date
+  endDate     DateTime? @db.Date
+
+  @@index([contractId, startDate])
+}
+
+// ─── Machines ────────────────────────────────────────────────────────────────
+
+model Asset {
+  id           Int       @id @default(autoincrement())
+  tag          String?   @unique
+  serial       String    @unique
+  type         String // PRINTER | COMPUTER | SCANNER | OTHER
+  brand        String?
+  model        String?
+  spec         String?   @db.Text
+  // PENDING: added by a technician or an import, waits for an admin. Usable meanwhile.
+  status       String    @default("ACTIVE") // PENDING | ACTIVE | REJECTED | RETIRED
+  retiredAt    DateTime?
+  // Printed in the QR label. Random, so nobody can walk through every machine.
+  publicCode   String    @unique
+  purchaseDate DateTime? @db.Date
+  customerId   Int?
+  customer     Customer? @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  locationId   Int?
+  location     Location? @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  contractId   Int?
+  contract     Contract? @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  addedById    Int?
+  addedBy      User?     @relation(fields: [addedById], references: [id])
+  createdAt    DateTime  @default(now())
+
+  readings MeterReading[]
+  repairs  RepairJob[]
+
+  @@index([status, type])
+}
+
+model MeterReading {
+  id       Int      @id @default(autoincrement())
+  assetId  Int
+  asset    Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  bw       Int
+  color    Int      @default(0)
+  readAt   DateTime @default(now())
+  source   String   @default("MANUAL") // MANUAL | BRADMIN
+  userId   Int?
+  user     User?    @relation(fields: [userId], references: [id])
+
+  @@index([assetId, readAt])
+}
+
+model ImportLog {
+  id        Int      @id @default(autoincrement())
+  filename  String
+  matched   Int
+  created   Int
+  userId    Int?
+  user      User?    @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+// ─── Repairs ─────────────────────────────────────────────────────────────────
+
+model RepairJob {
+  id      Int   @id @default(autoincrement())
+  assetId Int
+  asset   Asset @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  // Equals assetId while the job is open, null once it ends: one open job per machine.
+  openFor Int?  @unique
+
+  status  String  @default("REPAIRING") // see src/lib/repairs.ts
+  outcome String? // FIXED | CANCELLED
+  onSite  Boolean @default(false)
+
+  // Copied, so the job and its papers stay the same when the customer record changes.
+  customerId     Int?
+  customer       Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  contactName    String
+  contactPhone   String?
+  contactAddress String?   @db.Text
+
+  symptom     String    @db.Text
+  request     String?   @db.Text
+  accessories String?   @db.Text
+  warranty    String    @default("EXPIRED") // EXPIRED | IN_WARRANTY | VOID
+  quoteMode   String    @default("CALL") // CALL | QUOTE | NONE
+  estimate    Decimal?  @db.Decimal(12, 2)
+  dueDate     DateTime? @db.Date // null until staff accept a request from the QR page
+
+  technicianId Int?
+  technician   User?   @relation("RepairTechnician", fields: [technicianId], references: [id])
+  openedById   Int? // null: sent from the QR page
+  openedBy     User?   @relation("RepairOpener", fields: [openedById], references: [id])
+  result       String? @db.Text
+  vat          Boolean @default(false)
+
+  reviewedById Int?
+  reviewedBy   User?     @relation("RepairReviewer", fields: [reviewedById], references: [id])
+  reviewedAt   DateTime?
+
+  returnedTo   String?
+  returnNote   String?   @db.Text
+  payment      String? // CASH | TRANSFER | CREDIT | FREE
+  warrantyDays Int?
+  receivedAt   DateTime  @default(now())
+  closedAt     DateTime?
+
+  items     RepairItem[]
+  events    RepairEvent[]
+  images    Image[]
+  movements StockMovement[]
+
+  @@index([status, dueDate])
+  @@index([assetId, receivedAt])
+}
+
+model RepairItem {
+  id          Int       @id @default(autoincrement())
+  repairId    Int
+  repair      RepairJob @relation(fields: [repairId], references: [id], onDelete: Cascade)
+  kind        String // PART | LABOR
+  description String
+  qty         Int
+  unitPrice   Decimal   @db.Decimal(12, 2)
+}
+
+model RepairEvent {
+  id        Int       @id @default(autoincrement())
+  repairId  Int
+  repair    RepairJob @relation(fields: [repairId], references: [id], onDelete: Cascade)
+  kind      String // STATUS | CONTACT | NOTE
+  status    String?
+  note      String?   @db.Text
+  userId    Int? // null: the customer
+  user      User?     @relation(fields: [userId], references: [id])
+  createdAt DateTime  @default(now())
+}
+
+model Image {
+  id        Int       @id @default(autoincrement())
+  repairId  Int
+  repair    RepairJob @relation(fields: [repairId], references: [id], onDelete: Cascade)
+  file      String    @unique // name inside UPLOAD_DIR
+  userId    Int?
+  user      User?     @relation(fields: [userId], references: [id])
+  createdAt DateTime  @default(now())
+}
+
+// ─── Parts and stock ─────────────────────────────────────────────────────────
+
+model Part {
+  id       Int     @id @default(autoincrement())
+  code     String  @unique
+  name     String
+  kind     String // PART | CONSUMABLE (priced in lots, oldest used first)
+  unit     String  @default("ชิ้น")
+  minQty   Int? // warn when the central store is at or below this
+  isActive Boolean @default(true)
+
+  balances  StockBalance[]
+  lots      StockLot[]
+  movements StockMovement[]
+  claims    Claim[]
+}
+
+model StockLocation {
+  id     Int    @id @default(autoincrement())
+  name   String
+  type   String // CENTRAL (exactly one) | TECHNICIAN
+  userId Int?   @unique
+  user   User?  @relation(fields: [userId], references: [id])
+
+  balances  StockBalance[]
+  lots      StockLot[]
+  movements StockMovement[]
+}
+
+model StockBalance {
+  partId     Int
+  part       Part          @relation(fields: [partId], references: [id], onDelete: Restrict)
+  locationId Int
+  location   StockLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  qty        Int           @default(0)
+
+  @@id([partId, locationId])
+}
+
+model StockLot {
+  id         Int           @id @default(autoincrement())
+  partId     Int
+  part       Part          @relation(fields: [partId], references: [id], onDelete: Restrict)
+  locationId Int
+  location   StockLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  qtyLeft    Int
+  unitCost   Decimal       @db.Decimal(12, 2)
+  receivedAt DateTime      @default(now())
+
+  @@index([partId, locationId, receivedAt])
+}
+
+model StockMovement {
+  id           Int           @id @default(autoincrement())
+  type         String // RECEIVE | TRANSFER | ADJUST | JOB_USE | JOB_RETURN | CLAIM
+  partId       Int
+  part         Part          @relation(fields: [partId], references: [id], onDelete: Restrict)
+  locationId   Int
+  location     StockLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  qty          Int // signed: + in, - out
+  balanceAfter Int
+  cost         Decimal?      @db.Decimal(12, 2) // total cost of the units moved, CONSUMABLE only
+  repairId     Int?
+  repair       RepairJob?    @relation(fields: [repairId], references: [id], onDelete: Restrict)
+  note         String?       @db.Text
+  userId       Int
+  user         User          @relation(fields: [userId], references: [id])
+  createdAt    DateTime      @default(now())
+
+  @@index([partId, createdAt])
+  @@index([createdAt])
+}
+
+model Claim {
+  id         Int       @id @default(autoincrement())
+  number     String    @unique
+  supplier   String
+  partId     Int
+  part       Part      @relation(fields: [partId], references: [id], onDelete: Restrict)
+  qty        Int
+  sentDate   DateTime  @db.Date
+  status     String    @default("PENDING") // PENDING | RECEIVED | REJECTED
+  closedAt   DateTime?
+  note       String?   @db.Text
+  userId     Int
+  user       User      @relation(fields: [userId], references: [id])
+}
+
+// ─── LINE ────────────────────────────────────────────────────────────────────
+
+model LineGroup {
+  id        String   @id // the group id LINE sends when the bot is invited
+  isActive  Boolean  @default(false) // an admin must confirm it first
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id        Int       @id @default(autoincrement())
+  key       String    @unique // the same event is never announced twice
+  text      String    @db.Text
+  attempts  Int       @default(0)
+  sentAt    DateTime?
+  lastError String?   @db.Text
+  createdAt DateTime  @default(now())
+
+  @@index([sentAt])
+}
