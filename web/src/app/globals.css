@@ -1,0 +1,90 @@
+@import 'tailwindcss';
+
+/*
+ * Colours come from the trade. The blue is the company's logo. Repair states use the four
+ * printing inks: yellow waits, cyan is being worked on, magenta needs a check, black is done.
+ */
+@theme {
+  --font-sans: var(--font-thai), system-ui, sans-serif;
+  --color-paper: #ffffff;
+  --color-desk: #eef2f6;
+  --color-ink: #17212b;
+  --color-faint: #55636f;
+  --color-line: #d3dbe3;
+  --color-brand: #0a5fa8;
+  --color-brand-dark: #084b86;
+  --color-brand-soft: #e3eef8;
+  --color-cyan-ink: #0089b8;
+  --color-magenta-ink: #bb1f66;
+  --color-yellow-ink: #e2ad00;
+  --color-green-ink: #1c7a4b;
+  --color-danger: #b3261e;
+  --color-danger-soft: #fbeae9;
+  --color-warn-soft: #fdf5da;
+}
+
+@layer base {
+  * { @apply border-line; }
+  html { @apply bg-desk text-ink; }
+  body { @apply min-h-dvh text-[15px] leading-relaxed; }
+  h1 { @apply text-2xl font-bold leading-snug; }
+  h2 { @apply text-lg font-semibold leading-snug; }
+  h3 { @apply font-semibold; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-brand; }
+  button:not(:disabled), select, summary { cursor: pointer; }
+  dialog { @apply m-auto; }
+  dialog::backdrop { background: rgb(23 33 43 / 50%); }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-line bg-paper px-4 py-1.5
+      text-sm font-medium whitespace-nowrap hover:border-faint disabled:cursor-default disabled:opacity-50;
+  }
+  .btn svg { @apply size-4 shrink-0; }
+  .btn-main { @apply border-brand bg-brand text-white hover:border-brand-dark hover:bg-brand-dark; }
+  .btn-danger { @apply border-danger bg-paper text-danger hover:bg-danger-soft; }
+  .btn-small { @apply min-h-8 px-3 py-0.5; }
+
+  .input {
+    @apply block min-h-10 w-full rounded-md border border-[#9aa8b5] bg-paper px-3 py-1.5 text-[15px]
+      placeholder:text-faint/70 aria-invalid:border-danger aria-invalid:outline-danger;
+  }
+  textarea.input { @apply min-h-20; }
+  input[type='file'].input { @apply py-2 text-sm; }
+
+  .panel { @apply rounded-lg border bg-paper p-4 sm:p-5; }
+  .link { @apply text-brand underline decoration-brand/40 underline-offset-2 hover:decoration-brand; }
+  .note { @apply text-sm text-faint; }
+  .warn { @apply rounded-md border border-yellow-ink/50 bg-warn-soft px-3 py-2 text-sm; }
+
+  /* Relative, so hidden labels inside a wide table cannot stretch the page. */
+  .table-wrap { @apply relative overflow-x-auto rounded-lg border bg-paper; }
+  .table { @apply w-full text-sm; }
+  .table th { @apply border-b bg-desk/60 px-3 py-2 text-left font-semibold whitespace-nowrap; }
+  .table td { @apply border-b px-3 py-2 align-top; }
+  .table tbody tr:last-child td { @apply border-b-0; }
+  .table .num { @apply text-right tabular-nums; }
+
+  .facts { @apply grid gap-x-6 gap-y-3 sm:grid-cols-2; }
+  .facts dt { @apply text-sm text-faint; }
+  .facts dd { @apply break-words whitespace-pre-wrap; }
+
+  /* The repair ticket: a stub with the job number, torn along a dashed line. */
+  .ticket { @apply relative flex rounded-lg border bg-paper; }
+  .ticket-stub { @apply w-28 shrink-0 border-r-2 border-dashed p-3 sm:w-32; }
+  .ticket::before, .ticket::after {
+    content: '';
+    @apply absolute left-28 z-10 size-3 -translate-x-1/2 rounded-full border bg-desk sm:left-32;
+  }
+  .ticket::before { @apply -top-1.5; clip-path: inset(45% 0 0 0); }
+  .ticket::after { @apply -bottom-1.5; clip-path: inset(0 0 45% 0); }
+  a.ticket { @apply hover:border-brand; }
+}
+
+@media print {
+  @page { size: A4; margin: 12mm; }
+  html { background: white; }
+  .no-print { display: none !important; }
+  .panel, .table-wrap { border: 0; padding: 0; border-radius: 0; overflow: visible; }
+}
