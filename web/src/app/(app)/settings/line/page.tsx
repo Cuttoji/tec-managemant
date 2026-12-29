@@ -4,6 +4,7 @@ import { requireUser } from '@/lib/auth';
 import { showTime } from '@/lib/dates';
 import { db } from '@/lib/db';
 import { lineReady } from '@/lib/line';
+import { appUrl } from '@/lib/urls';
 import { ActionForm, Submit } from '@/ui/form';
 import { Empty, PageHead } from '@/ui/parts';
 
@@ -19,7 +20,7 @@ export default async function LinePage() {
     db.notification.findMany({ orderBy: { id: 'desc' }, take: 20 }),
   ]);
   const ready = lineReady();
-  const webhook = `${process.env.APP_URL?.replace(/\/$/, '') || 'https://ที่อยู่เว็บของร้าน'}/api/line/webhook`;
+  const webhook = `${appUrl() || 'https://ที่อยู่เว็บของร้าน'}/api/line/webhook`;
   return (
     <>
       <PageHead title="ตั้งค่า">

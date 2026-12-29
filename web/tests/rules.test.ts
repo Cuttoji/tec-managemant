@@ -1,5 +1,8 @@
 /** Rules that need no database. The numbers come from the tests of the previous system. */
 import { createHmac } from 'node:crypto';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,9 +10,9 @@ import { searchAssets } from '@/lib/assets';
 import { diff } from '@/lib/audit';
 import { decode, parseBradmin, parseCsv, parseXml } from '@/lib/bradmin';
 import { toCsv } from '@/lib/csv';
-import { parseMonth, thaiDay } from '@/lib/dates';
+import { parseMonth, shiftMonth, showDay, thaiDay } from '@/lib/dates';
 import { f } from '@/lib/fields';
-import { imageType } from '@/lib/images';
+import { imageType, withPhoto } from '@/lib/images';
 import { overLimit } from '@/lib/limit';
 import { validSignature } from '@/lib/line';
 import { computeBill, isLower, meterUsage } from '@/lib/meters';
@@ -30,6 +33,12 @@ describe('dates', () => {
   });
   it('uses the Thai calendar day', () => {
     expect(thaiDay(new Date('2026-12-28T17:30:00Z'))).toBe('2026-12-29');
+    expect(showDay(new Date('2026-12-28T17:30:00Z'))).toBe(showDay(day('2026-12-29')));
+    expect(showDay(day('2026-12-29'))).toContain('29');
+  });
+  it('moves between months across a year', () => {
+    expect(shiftMonth('2026-12', 1)).toBe('2027-01');
+    expect(shiftMonth('2026-01', -23)).toBe('2024-02');
   });
 });
 
@@ -138,6 +147,17 @@ describe('what comes from outside', () => {
     expect(imageType(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe('jpg');
     expect(imageType(new TextEncoder().encode('<svg onload=alert(1)>'))).toBeNull();
     expect(imageType(new Uint8Array())).toBeNull();
+  });
+  it('keeps a photo only when its record is saved', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'photos-'));
+    vi.stubEnv('UPLOAD_DIR', dir);
+    const photo = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], 'a.jpg');
+    await expect(withPhoto(photo, async () => { throw new Error('not saved'); })).rejects.toThrow('not saved');
+    expect(await readdir(dir)).toEqual([]);
+    const name = await withPhoto(photo, async (file) => file);
+    expect(await readdir(dir)).toEqual([name]);
+    expect(await withPhoto(new File([], ''), async (file) => file)).toBeNull();
+    await rm(dir, { recursive: true });
   });
   it('keeps Excel from running exported text', () => {
     expect(toCsv([['=1+1', 'a,"b"', -5, null]])).toBe('\ufeff\'=1+1,"a,""b""",-5,\r\n');

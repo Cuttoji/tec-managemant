@@ -20,7 +20,7 @@ const NO_USER_HASH = bcrypt.hashSync('no such user', 10);
 export const { handlers, signIn, signOut, auth } = NextAuth({
   trustHost: true,
   session: { strategy: 'jwt', maxAge: 8 * 3600 },
-  // Cookies ignore the port, so the default name would sign staff out of the old app on localhost.
+  // Cookies ignore the port, so the default name would clash with other apps on localhost.
   cookies: { sessionToken: { name: 'tec-manage-session' } },
   pages: { signIn: '/login', error: '/login' },
   providers: [

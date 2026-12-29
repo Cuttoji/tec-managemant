@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
-import { ASSET_STATUS, ASSET_TYPES, IN_USE, machineName, searchAssets, typeLabel, type AssetStatus } from '@/lib/assets';
+import { ASSET_STATUS, ASSET_TYPES, IN_USE, isExact, machineName, searchAssets, typeLabel, type AssetStatus } from '@/lib/assets';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { num } from '@/lib/format';
@@ -35,10 +35,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Searc
     db.asset.count({ where }),
   ]);
   // A scanned label or a full serial number opens the machine at once.
-  if (q && total === 1 && assets[0]) {
-    const [only] = assets;
-    if (/\/(s|assets)\//.test(q) || [only.serial, only.tag].some((v) => v?.toLowerCase() === q.toLowerCase())) redirect(`/assets/${only.id}`);
-  }
+  if (q && total === 1 && assets[0] && isExact(q, assets[0])) redirect(`/assets/${assets[0].id}`);
 
   const reviewing = status === 'PENDING' && isAdmin(user);
   const table = (

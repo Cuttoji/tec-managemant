@@ -67,7 +67,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Sear
                       <tbody>
                         {item.machines.map((m) => (
                           <tr key={m.asset.id}>
-                            <td><Link className="link" href={`/assets/${m.asset.id}`}>{machineName({ type: 'PRINTER', ...m.asset })}</Link></td>
+                            <td><Link className="link" href={`/assets/${m.asset.id}`}>{machineName(m.asset)}</Link></td>
                             <td>{m.asset.serial}</td><td>{m.asset.location?.name ?? '-'}</td>
                             <td className="num">{m.usedBw === null ? '-' : num(m.usedBw)}</td><td className="num">{m.usedColor === null ? '-' : num(m.usedColor)}</td>
                             <td className={m.status === 'OK' ? undefined : 'text-danger'}>{METER_STATUS[m.status]}</td>

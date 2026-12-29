@@ -3,7 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 
 import { IN_USE, machineName, typeLabel } from '@/lib/assets';
 import { getUser } from '@/lib/auth';
-import { parseDay, showDay, thaiDay } from '@/lib/dates';
+import { showDay } from '@/lib/dates';
 import { db } from '@/lib/db';
 import type { Status } from '@/lib/repairs';
 import { COMPANY, Logo } from '@/ui/company';
@@ -40,7 +40,7 @@ export default async function LabelPage({ params }: PageProps<'/s/[code]'>) {
       {job ? (
         <section className="panel border-l-4 border-l-brand">
           <p className="text-xl font-bold">{TELL[job.status as Status]}</p>
-          <p className="note">แจ้งเมื่อ {showDay(parseDay(thaiDay(job.receivedAt)), 'long')}</p>
+          <p className="note">แจ้งเมื่อ {showDay(job.receivedAt, 'long')}</p>
         </section>
       ) : (
         <ActionForm action={requestRepair} className="panel space-y-4">
@@ -53,7 +53,7 @@ export default async function LabelPage({ params }: PageProps<'/s/[code]'>) {
           <Submit className="btn btn-main w-full">แจ้งซ่อม</Submit>
         </ActionForm>
       )}
-      <p className="note">{job ? 'มีข้อสงสัย' : 'เรื่องด่วน'}โทร <a className="link" href="tel:038860278">{COMPANY.phone}</a> จันทร์ถึงเสาร์ 8:30 - 17:30 น.</p>
+      <p className="note">{job ? 'มีข้อสงสัย' : 'เรื่องด่วน'}โทร <a className="link" href={COMPANY.tel}>{COMPANY.phone}</a> จันทร์ถึงเสาร์ 8:30 - 17:30 น.</p>
     </main>
   );
 }

@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 
 import { machineName } from './assets';
 import { audit } from './audit';
-import { today } from './dates';
+import { addDays, today } from './dates';
 import type { Tx } from './db';
 import { UserError } from './errors';
 import { notify } from './notifications';
@@ -133,12 +133,12 @@ export async function takeStep(tx: Tx, user: Actor, id: number, step: Step, now 
   }
 }
 
-export const STEP_NAMES: Record<StepName, string> = {
+const STEP_NAMES: Record<StepName, string> = {
   accept: 'รับงาน', refuse: 'ไม่รับแจ้ง', wait: 'พักงาน', resume: 'ซ่อมต่อ', submit: 'ส่งตรวจ', cancel: 'ยกเลิกซ่อม',
   approve: 'อนุมัติงาน', reject: 'ตีกลับ', return: 'คืนเครื่อง', reopen: 'เปิดงานใหม่',
 };
 
-export type NewRepair = Omit<Prisma.RepairJobUncheckedCreateInput, 'id' | 'openFor' | 'status'>;
+type NewRepair = Omit<Prisma.RepairJobUncheckedCreateInput, 'id' | 'openFor' | 'status'>;
 
 /** One open job per machine: the unique `openFor` refuses a second one even when two arrive together. */
 export async function openRepair(tx: Tx, status: 'REQUESTED' | 'REPAIRING', data: NewRepair) {
@@ -154,7 +154,7 @@ export async function openRepair(tx: Tx, status: 'REQUESTED' | 'REPAIRING', data
 
 /** The last day a finished repair is covered, or null. */
 export const warrantyEnd = (job: { closedAt: Date | null; warrantyDays: number | null }) =>
-  job.closedAt && job.warrantyDays ? new Date(job.closedAt.getTime() + job.warrantyDays * 86_400_000) : null;
+  job.closedAt && job.warrantyDays ? addDays(job.closedAt, job.warrantyDays) : null;
 
 /** The queues on the home page and the filters of the job list. */
 export function queues(userId: number) {

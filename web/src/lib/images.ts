@@ -22,7 +22,7 @@ export function imageType(bytes: Uint8Array): keyof typeof TYPES | null {
 }
 
 /** Stores a photo and returns its file name. */
-export async function saveImage(file: File): Promise<string> {
+async function saveImage(file: File): Promise<string> {
   if (file.size > MAX_BYTES) throw new UserError('รูปใหญ่เกิน 5 MB', { photo: 'รูปใหญ่เกิน 5 MB' });
   const bytes = new Uint8Array(await file.arrayBuffer());
   const type = imageType(bytes);
@@ -42,5 +42,13 @@ export async function readImage(name: string) {
   return bytes && { bytes, type: TYPES[type] };
 }
 
-/** The photo in a form, or null when none was chosen. */
-export const photoIn = (value: unknown) => (value instanceof File && value.size > 0 ? value : null);
+/** Stores the photo of a form, then runs `save` with its file name, or null when none was chosen. If `save` fails, the file goes too. */
+export async function withPhoto<T>(photo: unknown, save: (file: string | null) => Promise<T>): Promise<T> {
+  const file = photo instanceof File && photo.size > 0 ? await saveImage(photo) : null;
+  try {
+    return await save(file);
+  } catch (error) {
+    if (file) await deleteImage(file);
+    throw error;
+  }
+}

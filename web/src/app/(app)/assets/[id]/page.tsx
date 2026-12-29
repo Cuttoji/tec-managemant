@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 
 import { ASSET_STATUS, machineName, typeLabel, type AssetStatus } from '@/lib/assets';
 import { requireUser } from '@/lib/auth';
-import { parseMonth, showDay, showShortMonth, showTime, thisMonth } from '@/lib/dates';
+import { parseMonth, shiftMonth, showDay, showShortMonth, showTime, thisMonth } from '@/lib/dates';
 import { db } from '@/lib/db';
 import { num } from '@/lib/format';
 import { meterUsage } from '@/lib/meters';
@@ -23,8 +23,8 @@ export const metadata: Metadata = { title: 'ครุภัณฑ์' };
 
 /** Pages printed in each of the last 12 months. `readings` is newest first. */
 function monthlyUse(readings: { bw: number; color: number; readAt: Date }[]) {
-  const [y, m] = thisMonth().split('-').map(Number);
-  return Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(y, m - 12 + i, 1)).toISOString().slice(0, 7)).map((key) => {
+  return Array.from({ length: 12 }, (_, i) => {
+    const key = shiftMonth(thisMonth(), i - 11);
     const { start, end } = parseMonth(key)!;
     const usage = meterUsage(
       readings.find((r) => r.readAt < start) ?? null,

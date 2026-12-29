@@ -2,7 +2,7 @@ import 'server-only';
 
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
-import { showDay, thaiDay, today } from './dates';
+import { showDay, THAI_OFFSET, thaiDay, today } from './dates';
 import { db } from './db';
 import { notify } from './notifications';
 import { WORKING, jobNo } from './repairs';
@@ -69,7 +69,7 @@ export async function sendPending() {
 
 /** Once a day after 8:00 Thai time: the jobs past their date. */
 export async function queueLateJobs(now = new Date()) {
-  if (new Date(now.getTime() + 7 * 3_600_000).getUTCHours() < 8) return;
+  if (new Date(now.getTime() + THAI_OFFSET).getUTCHours() < 8) return;
   const jobs = await db.repairJob.findMany({
     where: { status: { in: [...WORKING, 'REVIEW'] }, dueDate: { lt: today() } },
     orderBy: { dueDate: 'asc' }, include: { technician: { select: { name: true } } },

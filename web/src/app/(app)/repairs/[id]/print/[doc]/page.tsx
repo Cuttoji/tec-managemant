@@ -4,12 +4,12 @@ import { notFound } from 'next/navigation';
 
 import { machineName, typeLabel } from '@/lib/assets';
 import { requireUser } from '@/lib/auth';
-import { parseDay, showDay, thaiDay } from '@/lib/dates';
+import { showDay } from '@/lib/dates';
 import { db } from '@/lib/db';
 import { baht, num } from '@/lib/format';
 import { jobNo, PAYMENT, QUOTE, WARRANTY, warrantyEnd } from '@/lib/repairs';
 import { ITEM_KIND, repairTotals } from '@/lib/totals';
-import { idFrom, oneOf } from '@/lib/urls';
+import { appUrl, idFrom, oneOf } from '@/lib/urls';
 import { CompanyHeader } from '@/ui/company';
 import { PrintButton } from '@/ui/form';
 import { Qr } from '@/ui/qr';
@@ -34,8 +34,6 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-const day = (at: Date) => showDay(parseDay(thaiDay(at)), 'long');
-
 export default async function PrintPage({ params }: Props) {
   await requireUser();
   const { id: rawId, doc: rawDoc } = await params;
@@ -49,7 +47,6 @@ export default async function PrintPage({ params }: Props) {
   const totals = repairTotals(job.items, job.vat);
   const covered = warrantyEnd(job);
   const date = doc === 'receipt' ? job.receivedAt : doc === 'return' && job.closedAt ? job.closedAt : new Date();
-  const appUrl = process.env.APP_URL?.replace(/\/$/, '');
   const cell = 'border border-neutral-400 p-1.5';
 
   return (
@@ -64,9 +61,9 @@ export default async function PrintPage({ params }: Props) {
             <CompanyHeader />
             <div className="flex items-end justify-between gap-4">
               <h1 className="text-xl">{title}</h1>
-              <div className="ml-auto text-right"><p className="font-semibold">เลขที่ {jobNo(job.id)}</p><p>วันที่ {day(date)}</p></div>
-              {appUrl ? (
-                <div className="text-center text-[10px]"><Qr value={`${appUrl}/s/${job.asset.publicCode}`} size={60} />สแกนดูสถานะ</div>
+              <div className="ml-auto text-right"><p className="font-semibold">เลขที่ {jobNo(job.id)}</p><p>วันที่ {showDay(date, 'long')}</p></div>
+              {appUrl() ? (
+                <div className="text-center text-[10px]"><Qr value={`${appUrl()}/s/${job.asset.publicCode}`} size={60} />สแกนดูสถานะ</div>
               ) : null}
             </div>
           </header>
@@ -95,7 +92,7 @@ export default async function PrintPage({ params }: Props) {
               <>
                 <Row label="ผลการซ่อม">{job.outcome === 'CANCELLED' ? 'ยกเลิกซ่อม' : job.result}</Row>
                 <Row label="การชำระเงิน">{job.payment ? PAYMENT[job.payment as keyof typeof PAYMENT] : 'ยังไม่ได้บันทึกการคืน'}</Row>
-                <Row label="ประกันงานซ่อม">{covered ? `${job.warrantyDays} วัน ถึง ${day(covered)}` : job.warrantyDays ? `${job.warrantyDays} วัน นับจากวันคืน` : 'ไม่มี'}</Row>
+                <Row label="ประกันงานซ่อม">{covered ? `${job.warrantyDays} วัน ถึง ${showDay(covered, 'long')}` : job.warrantyDays ? `${job.warrantyDays} วัน นับจากวันคืน` : 'ไม่มี'}</Row>
               </>
             ) : null}
           </dl>

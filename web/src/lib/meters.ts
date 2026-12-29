@@ -1,7 +1,7 @@
 /** Monthly meter readings and the bill they produce. */
 import type { MeterReading, Prisma } from '@prisma/client';
 
-import { thaiDay, type Month } from './dates';
+import { monthOf, type Month } from './dates';
 import { db, type Tx } from './db';
 import { UserError } from './errors';
 import { isAdmin, type Actor } from './permissions';
@@ -9,13 +9,13 @@ import { isAdmin, type Actor } from './permissions';
 export interface Reading { bw: number; color: number }
 
 /** OK can be billed. RESET: the counter went down, for example after a new main board. */
-export type MeterStatus = 'OK' | 'MISSING' | 'NO_BASELINE' | 'RESET';
+type MeterStatus = 'OK' | 'MISSING' | 'NO_BASELINE' | 'RESET';
 
 export const METER_STATUS: Record<MeterStatus, string> = {
   OK: 'ครบ', MISSING: 'ยังไม่จด', NO_BASELINE: 'ไม่มีเลขเดือนก่อน', RESET: 'เลขน้อยกว่าเดือนก่อน',
 };
 
-export interface Usage { status: MeterStatus; usedBw: number | null; usedColor: number | null }
+interface Usage { status: MeterStatus; usedBw: number | null; usedColor: number | null }
 
 export function meterUsage(previous: Reading | null, current: Reading | null): Usage {
   const none = (status: MeterStatus) => ({ status, usedBw: null, usedColor: null });
@@ -35,8 +35,6 @@ export function isLower(later: Reading, earlier: Reading): boolean {
   if (later.color === 0 || earlier.color === 0) return false;
   return later.bw < earlier.bw || later.color < earlier.color;
 }
-
-const monthOf = (reading: { readAt: Date }) => thaiDay(reading.readAt).slice(0, 7);
 
 /** The newest reading per machine within a time range. */
 async function lastReadings(client: Tx, assetIds: number[], readAt: Prisma.DateTimeFilter) {
@@ -59,7 +57,7 @@ export async function monthlyMeters(month: Month, filter: Prisma.AssetWhereInput
       ],
     },
     select: {
-      id: true, tag: true, serial: true, brand: true, model: true, contractId: true,
+      id: true, type: true, tag: true, serial: true, brand: true, model: true, contractId: true,
       customer: { select: { name: true } }, location: { select: { name: true } },
     },
     orderBy: [{ customerId: 'asc' }, { locationId: 'asc' }, { id: 'asc' }],
@@ -100,7 +98,7 @@ export async function saveReadings(
     });
     for (const r of later) {
       const next = upper.get(r.assetId);
-      if (!next || monthOf(next) === monthOf(r)) upper.set(r.assetId, r);
+      if (!next || monthOf(next.readAt) === monthOf(r.readAt)) upper.set(r.assetId, r);
     }
   }
   const fields: Record<string, string> = {};

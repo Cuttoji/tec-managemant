@@ -3,15 +3,9 @@
 Repair jobs, rental printers, meters, billing and spare parts for one shop. One Next.js app in [`web/`](web/).
 What each page does, for staff: [SYSTEM_SPEC.md](SYSTEM_SPEC.md) (Thai).
 
-`backend/` and `frontend/` are the previous system (its README: `git show 97a9b5d:README.md`), kept until the shop is sure it no longer needs them. The shop moved to the new app on 2026-12-29. The old database `tec_management` is no longer on the MySQL server; its last backup is `backend/backups/tec_management_before_20261229.sql`, which is not in git. Copy it somewhere safe before deleting `backend/`.
+The previous system left the repository on 2026-12-29. Its last committed state is commit `f04c66d`.
 
-| | Address | Database |
-| --- | --- | --- |
-| New app, development | http://localhost:3100 | `tec_manage_v2` |
-| New app, production | http://localhost:3000 | `tec_manage_v2` |
-| Previous system | http://localhost:3000 and :3001 | `tec_management` |
-
-The new app in production and the previous frontend both use port 3000, so only one can run.
+The app runs on http://localhost:3000, and on http://localhost:3100 during development.
 
 ## Set up
 
@@ -34,10 +28,7 @@ Needs Node.js 24 and MySQL 8 or MariaDB 10.4+.
    npm run migrate
    ```
 
-4. Fill the database, one of:
-
-   - `node scripts/import-old.mjs` copies users, customers, contracts, machines and meter readings from the previous system. It only reads the old database (address from `OLD_DATABASE_URL`, or `backend/.env.local`, or `backend/.env`). Old passwords keep working. Run it before anyone uses the new app.
-   - `npm run seed` with `SEED_EMAIL` and `SEED_PASSWORD` creates the first admin of an empty system.
+4. Create the first admin: `npm run seed` with `SEED_EMAIL` and `SEED_PASSWORD`.
 
 5. `npm run dev`, or for production `npm run build` and `npm start`.
 
@@ -49,14 +40,11 @@ From `web/`, copy `.env.docker.example` to `.env.docker`, fill it in, then:
 docker compose --env-file .env.docker up -d --build
 ```
 
-This starts MySQL, creates the tables and serves the app on port 3000. To fill the database, run one of the two scripts in the `migrate` service:
+This starts MySQL, creates the tables and serves the app on port 3000. To create the first admin:
 
 ```bash
-docker compose --env-file .env.docker run --rm -e OLD_DATABASE_URL=mysql://user:password@host.docker.internal:3002/old_database migrate node scripts/import-old.mjs
 docker compose --env-file .env.docker run --rm -e SEED_EMAIL=... -e SEED_PASSWORD=... migrate node prisma/seed.mjs
 ```
-
-The compose file in the repository root belongs to the previous system.
 
 ## QR labels and LINE
 

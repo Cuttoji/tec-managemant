@@ -8,7 +8,7 @@ import { audit } from '@/lib/audit';
 import { getUser } from '@/lib/auth';
 import { decode, parseBradmin, previewImport, runImport } from '@/lib/bradmin';
 import { newCode } from '@/lib/codes';
-import { DAY, thaiDay, today } from '@/lib/dates';
+import { DAY, THAI_OFFSET, thaiDay, today } from '@/lib/dates';
 import { db, type Tx } from '@/lib/db';
 import { UserError } from '@/lib/errors';
 import { f } from '@/lib/fields';
@@ -104,7 +104,7 @@ export async function importBradmin(form: FormData): Promise<ImportResult> {
     if (form.get('confirm') !== 'true') return { rows: await previewImport(devices) };
 
     // Today's file is stamped now, an older one at the end of its day in Thailand.
-    const readAt = form.get('readOn') === thaiDay() ? new Date() : new Date(day.getTime() + DAY - 7 * 3_600_000 - 1000);
+    const readAt = form.get('readOn') === thaiDay() ? new Date() : new Date(day.getTime() + DAY - THAI_OFFSET - 1000);
     const { matched, created } = await db.$transaction(async (tx) => {
       const result = await runImport(tx, devices, file.name, readAt, user.id);
       await audit(tx, user.id, 'meter', null, `นำเข้า BRAdmin ${file.name}`.slice(0, 191), null, result);

@@ -1,24 +1,20 @@
 import 'server-only';
 
-import { parseMonth, thaiDay, thisMonth, type Month } from './dates';
+import { DAY, monthOf, parseMonth, shiftMonth, thisMonth, type Month } from './dates';
 import { db } from './db';
 import { param } from './urls';
 
-export interface Range { from: Month; to: Month; keys: string[] }
-
-const shift = (key: string, by: number) => {
-  const [y, m] = key.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1 + by, 1)).toISOString().slice(0, 7);
-};
+interface Range { from: Month; to: Month; keys: string[] }
 
 /** The months asked for, at most 24. Without a valid choice: the last six. */
 export function rangeFrom(from: string | string[] | undefined, to: string | string[] | undefined): Range {
   const last = parseMonth(param(to)) ?? parseMonth(thisMonth())!;
-  let first = parseMonth(param(from)) ?? parseMonth(shift(last.key, -5))!;
+  let first = parseMonth(param(from)) ?? parseMonth(shiftMonth(last.key, -5))!;
   if (first.key > last.key) first = last;
-  if (first.key < shift(last.key, -23)) first = parseMonth(shift(last.key, -23))!;
+  const earliest = shiftMonth(last.key, -23);
+  if (first.key < earliest) first = parseMonth(earliest)!;
   const keys = [first.key];
-  while (keys.at(-1)! < last.key) keys.push(shift(keys.at(-1)!, 1));
+  while (keys.at(-1)! < last.key) keys.push(shiftMonth(keys.at(-1)!, 1));
   return { from: first, to: last, keys };
 }
 
@@ -34,7 +30,7 @@ export function summarize(jobs: Pick<Awaited<ReturnType<typeof repairsIn>>[numbe
   const byMonth = new Map(range.keys.map((key) => [key, 0]));
   const byMachine = new Map<number, { asset: (typeof jobs)[number]['asset']; count: number; lastAt: Date }>();
   for (const job of jobs) {
-    const key = thaiDay(job.receivedAt).slice(0, 7);
+    const key = monthOf(job.receivedAt);
     byMonth.set(key, (byMonth.get(key) ?? 0) + 1);
     const row = byMachine.get(job.asset.id) ?? { asset: job.asset, count: 0, lastAt: job.receivedAt };
     row.count += 1;
@@ -42,7 +38,7 @@ export function summarize(jobs: Pick<Awaited<ReturnType<typeof repairsIn>>[numbe
     byMachine.set(job.asset.id, row);
   }
   const closed = jobs.filter((j) => j.closedAt);
-  const days = closed.reduce((sum, j) => sum + (j.closedAt!.getTime() - j.receivedAt.getTime()) / 86_400_000, 0);
+  const days = closed.reduce((sum, j) => sum + (j.closedAt!.getTime() - j.receivedAt.getTime()) / DAY, 0);
   return {
     total: jobs.length, open: jobs.length - closed.length,
     fixed: closed.filter((j) => j.outcome === 'FIXED').length, cancelled: closed.filter((j) => j.outcome === 'CANCELLED').length,
@@ -55,7 +51,7 @@ export function summarize(jobs: Pick<Awaited<ReturnType<typeof repairsIn>>[numbe
 export async function partsUsed(range: Range) {
   const moves = await db.stockMovement.findMany({
     where: { repairId: { not: null }, createdAt: inRange(range) },
-    select: { qty: true, cost: true, createdAt: true, part: true, repair: { select: { asset: machine } } },
+    select: { qty: true, createdAt: true, part: true, repair: { select: { asset: machine } } },
   });
   const rows = new Map<string, { asset: NonNullable<(typeof moves)[number]['repair']>['asset']; part: (typeof moves)[number]['part']; qty: number; lastAt: Date }>();
   for (const { repair, part, qty, createdAt } of moves) {

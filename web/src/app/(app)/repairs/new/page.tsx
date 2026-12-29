@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
-import { IN_USE, machineName, searchAssets, typeLabel } from '@/lib/assets';
+import { IN_USE, isExact, machineName, searchAssets, typeLabel } from '@/lib/assets';
 import { requireUser } from '@/lib/auth';
 import { showDay, thaiDay } from '@/lib/dates';
 import { db } from '@/lib/db';
@@ -24,9 +24,7 @@ async function FindMachine({ q }: { q: string }) {
   const assets = q ? await db.asset.findMany({
     where: { AND: [IN_USE, searchAssets(q)] }, take: 20, orderBy: { id: 'desc' }, include: { customer: { select: { name: true } } },
   }) : [];
-  if (assets.length === 1 && (/\/(s|assets)\//.test(q) || [assets[0].serial, assets[0].tag].some((v) => v?.toLowerCase() === q.toLowerCase()))) {
-    redirect(`/repairs/new?asset=${assets[0].id}`);
-  }
+  if (assets.length === 1 && isExact(q, assets[0])) redirect(`/repairs/new?asset=${assets[0].id}`);
   const serial = q.includes('/') ? undefined : q;
   return (
     <>

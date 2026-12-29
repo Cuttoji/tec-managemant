@@ -25,7 +25,7 @@ export default async function MetersPage({ searchParams }: { searchParams: Searc
   const missing = meters.filter((m) => m.status === 'MISSING').length;
   const reading = (r: { bw: number; color: number } | null) => r && { bw: r.bw, color: r.color };
   const rows: MeterRow[] = shown.map(({ asset, previous, current }) => ({
-    id: asset.id, name: machineName({ type: 'PRINTER', ...asset }), serial: asset.serial,
+    id: asset.id, name: machineName(asset), serial: asset.serial,
     place: [asset.tag, asset.customer?.name, asset.location?.name].filter(Boolean).join(', '),
     previous: reading(previous), current: reading(current),
   }));

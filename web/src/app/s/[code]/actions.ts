@@ -10,7 +10,7 @@ import { IN_USE, machineName } from '@/lib/assets';
 import { db } from '@/lib/db';
 import { UserError } from '@/lib/errors';
 import { f } from '@/lib/fields';
-import { deleteImage, photoIn, saveImage } from '@/lib/images';
+import { withPhoto } from '@/lib/images';
 import { overLimit } from '@/lib/limit';
 import { sendPending } from '@/lib/line';
 import { notify } from '@/lib/notifications';
@@ -28,7 +28,6 @@ const input = z.object({
 
 /** Anyone holding the label can call this, so every value is checked and the number of tries is limited. */
 export async function requestRepair(form: FormData): Promise<Result> {
-  let file: string | null = null;
   try {
     const { code, photo, website, ...contact } = input.parse(Object.fromEntries(form));
     // People never see this box. Programs that fill in every field do.
@@ -42,15 +41,12 @@ export async function requestRepair(form: FormData): Promise<Result> {
     if (!asset) throw new UserError(`ฉลากนี้ใช้ไม่ได้แล้ว โทร ${COMPANY.phone}`);
     if (await db.repairJob.findUnique({ where: { openFor: asset.id } })) throw new UserError('เครื่องนี้แจ้งซ่อมไว้แล้ว');
 
-    const picture = photoIn(photo);
-    file = picture ? await saveImage(picture) : null;
-    await db.$transaction(async (tx) => {
+    await withPhoto(photo, (file) => db.$transaction(async (tx) => {
       const { job } = await openRepair(tx, 'REQUESTED', { ...contact, assetId: asset.id, customerId: asset.customerId });
       if (file) await tx.image.create({ data: { repairId: job.id, file } });
       await notify(tx, `new:${job.id}`, `ลูกค้าแจ้งซ่อม ${jobNo(job.id)}\n${machineName(asset)} ${asset.serial}\n${contact.symptom.slice(0, 200)}`, `/repairs/${job.id}`);
-    });
+    }));
   } catch (error) {
-    if (file) await deleteImage(file);
     return failure(error);
   }
   after(sendPending);

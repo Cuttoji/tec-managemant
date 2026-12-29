@@ -3,7 +3,7 @@ import Link from 'next/link';
 
 import { machineName } from '@/lib/assets';
 import { requireUser } from '@/lib/auth';
-import { parseDay, showDay, showMonth, showShortMonth, thaiDay } from '@/lib/dates';
+import { showDay, showMonth, showShortMonth } from '@/lib/dates';
 import { num } from '@/lib/format';
 import { partsUsed, rangeFrom, repairsIn, summarize } from '@/lib/reports';
 import type { SearchParams } from '@/lib/urls';
@@ -13,7 +13,6 @@ import { Empty, Fact, PageHead } from '@/ui/parts';
 export const metadata: Metadata = { title: 'รายงาน' };
 
 const SHOWN = 20;
-const day = (at: Date) => showDay(parseDay(thaiDay(at)));
 
 export default async function ReportsPage({ searchParams }: { searchParams: SearchParams }) {
   await requireUser();
@@ -59,7 +58,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
                   {report.byMachine.slice(0, SHOWN).map(({ asset, count, lastAt }) => (
                     <tr key={asset.id}>
                       <td><Link className="link" href={`/assets/${asset.id}`}>{machineName(asset)}</Link></td>
-                      <td>{asset.serial}</td><td>{asset.customer?.name ?? '-'}</td><td className="num">{num(count)}</td><td>{day(lastAt)}</td>
+                      <td>{asset.serial}</td><td>{asset.customer?.name ?? '-'}</td><td className="num">{num(count)}</td><td>{showDay(lastAt)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -81,7 +80,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
                   {parts.slice(0, SHOWN).map(({ asset, part, qty, lastAt }) => (
                     <tr key={`${asset.id}-${part.id}`}>
                       <td><Link className="link" href={`/assets/${asset.id}`}>{machineName(asset)}</Link></td>
-                      <td>{asset.serial}</td><td>{part.name}</td><td className="num">{num(qty)} {part.unit}</td><td>{day(lastAt)}</td>
+                      <td>{asset.serial}</td><td>{part.name}</td><td className="num">{num(qty)} {part.unit}</td><td>{showDay(lastAt)}</td>
                     </tr>
                   ))}
                 </tbody>

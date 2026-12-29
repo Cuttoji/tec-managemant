@@ -1,7 +1,4 @@
-/**
- * Creates the first admin on an empty database: SEED_EMAIL=... SEED_PASSWORD=... npm run seed
- * Not needed when the users come from the old system (scripts/import-old.mjs).
- */
+/** Creates the first admin on an empty database: SEED_EMAIL=... SEED_PASSWORD=... npm run seed */
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 

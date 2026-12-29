@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import type * as React from 'react';
 
+import { shiftMonth } from '@/lib/dates';
 import { num } from '@/lib/format';
-import { STATUS, statusLabel, type Status } from '@/lib/repairs';
+import { statusLabel, type Status } from '@/lib/repairs';
 import { withParams } from '@/lib/urls';
 
 export function PageHead({ title, note, children }: { title: React.ReactNode; note?: React.ReactNode; children?: React.ReactNode }) {
@@ -15,7 +16,7 @@ export function PageHead({ title, note, children }: { title: React.ReactNode; no
 }
 
 export const Empty = ({ children }: { children: React.ReactNode }) => (
-  <p className="rounded-lg border border-dashed border-[#9aa8b5] px-4 py-8 text-center text-faint">{children}</p>
+  <p className="rounded-lg border border-dashed border-edge px-4 py-8 text-center text-faint">{children}</p>
 );
 
 const INK: Record<Status, string> = {
@@ -29,8 +30,6 @@ export const StatusMark = ({ job, className = '' }: { job: { status: string; onS
     {statusLabel(job)}
   </span>
 );
-
-export const statusText = (status: string | null) => STATUS[status as Status] ?? status;
 
 export function Fact({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
   return <div className={wide ? 'sm:col-span-full' : undefined}><dt>{label}</dt><dd>{children || '-'}</dd></div>;
@@ -88,17 +87,13 @@ export function Pager({ path, params, page, total }: {
 
 /** Previous, chosen and next month. */
 export function MonthPicker({ path, month, params = {} }: { path: string; month: string; params?: Record<string, string | undefined> }) {
-  const step = (by: number) => {
-    const [y, m] = month.split('-').map(Number);
-    return new Date(Date.UTC(y, m - 1 + by, 1)).toISOString().slice(0, 7);
-  };
   return (
     <form className="no-print flex flex-wrap items-center gap-2" action={path}>
-      <Link className="btn" href={withParams(path, { ...params, month: step(-1) })}>เดือนก่อน</Link>
+      <Link className="btn" href={withParams(path, { ...params, month: shiftMonth(month, -1) })}>เดือนก่อน</Link>
       {Object.entries(params).map(([name, value]) => (value ? <input key={name} type="hidden" name={name} value={value} /> : null))}
       <input type="month" name="month" defaultValue={month} key={month} aria-label="เดือน" className="input w-44" />
       <button className="btn">ดู</button>
-      <Link className="btn" href={withParams(path, { ...params, month: step(1) })}>เดือนถัดไป</Link>
+      <Link className="btn" href={withParams(path, { ...params, month: shiftMonth(month, 1) })}>เดือนถัดไป</Link>
     </form>
   );
 }

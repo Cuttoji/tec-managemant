@@ -9,7 +9,7 @@ import { audit } from '@/lib/audit';
 import { db, type Tx } from '@/lib/db';
 import { UserError } from '@/lib/errors';
 import { f } from '@/lib/fields';
-import { deleteImage, photoIn, saveImage } from '@/lib/images';
+import { deleteImage, withPhoto } from '@/lib/images';
 import { sendPending } from '@/lib/line';
 import { can, isAdmin, type Actor } from '@/lib/permissions';
 import {
@@ -29,20 +29,13 @@ const intake = {
 export const createRepair = action('staff', z.object({ ...intake, assetId: f.id, dueDate: f.day, technicianId: f.optId, photo: z.unknown().optional() }), async ({ photo, ...input }, user) => {
   // Technicians take a job themselves or leave it open. Only an admin hands work to others.
   if (!isAdmin(user) && input.technicianId !== null && input.technicianId !== user.id) throw new UserError('เฉพาะผู้ดูแลมอบงานให้ช่างคนอื่นได้');
-  const picture = photoIn(photo);
-  const file = picture ? await saveImage(picture) : null;
-  try {
-    const { job } = await db.$transaction(async (tx) => {
-      const asset = await tx.asset.findUnique({ where: { id: input.assetId }, select: { customerId: true } });
-      const opened = await openRepair(tx, 'REPAIRING', { ...input, customerId: asset?.customerId, openedById: user.id });
-      if (file) await tx.image.create({ data: { repairId: opened.job.id, file, userId: user.id } });
-      return opened;
-    });
-    return `/repairs/${job.id}`;
-  } catch (error) {
-    if (file) await deleteImage(file);
-    throw error;
-  }
+  const { job } = await withPhoto(photo, (file) => db.$transaction(async (tx) => {
+    const asset = await tx.asset.findUnique({ where: { id: input.assetId }, select: { customerId: true } });
+    const opened = await openRepair(tx, 'REPAIRING', { ...input, customerId: asset?.customerId, openedById: user.id });
+    if (file) await tx.image.create({ data: { repairId: opened.job.id, file, userId: user.id } });
+    return opened;
+  }));
+  return `/repairs/${job.id}`;
 });
 
 /** The job, when this user may still change it. */
@@ -145,10 +138,8 @@ export const returnPart = action('staff', parts, async ({ id, ...move }, user) =
 });
 
 export const addPhoto = action('staff', z.object({ id: f.id, photo: z.unknown().optional() }), async ({ id, photo }, user) => {
-  const picture = photoIn(photo);
-  if (!picture) throw new UserError('กรุณาเลือกรูป', { photo: 'กรุณาเลือกรูป' });
-  const file = await saveImage(picture);
-  try {
+  await withPhoto(photo, async (file) => {
+    if (!file) throw new UserError('กรุณาเลือกรูป', { photo: 'กรุณาเลือกรูป' });
     await db.$transaction(async (tx) => {
       const job = await tx.repairJob.findUnique({ where: { id }, include: { _count: { select: { images: true } } } });
       if (!job) throw new UserError('ไม่พบงานซ่อมนี้');
@@ -156,10 +147,7 @@ export const addPhoto = action('staff', z.object({ id: f.id, photo: z.unknown().
       await tx.image.create({ data: { repairId: id, file, userId: user.id } });
       await audit(tx, user.id, 'repair', id, 'เพิ่มรูป');
     });
-  } catch (error) {
-    await deleteImage(file);
-    throw error;
-  }
+  });
   return 'เพิ่มรูปแล้ว';
 });
 

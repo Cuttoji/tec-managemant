@@ -11,9 +11,9 @@
   --color-ink: #17212b;
   --color-faint: #55636f;
   --color-line: #d3dbe3;
+  --color-edge: #9aa8b5;
   --color-brand: #0a5fa8;
   --color-brand-dark: #084b86;
-  --color-brand-soft: #e3eef8;
   --color-cyan-ink: #0089b8;
   --color-magenta-ink: #bb1f66;
   --color-yellow-ink: #e2ad00;
@@ -47,7 +47,7 @@
   .btn-small { @apply min-h-8 px-3 py-0.5; }
 
   .input {
-    @apply block min-h-10 w-full rounded-md border border-[#9aa8b5] bg-paper px-3 py-1.5 text-[15px]
+    @apply block min-h-10 w-full rounded-md border border-edge bg-paper px-3 py-1.5 text-[15px]
       placeholder:text-faint/70 aria-invalid:border-danger aria-invalid:outline-danger;
   }
   textarea.input { @apply min-h-20; }

@@ -2,7 +2,7 @@ import Image from 'next/image';
 
 import logo from './company-logo.png';
 
-export const COMPANY = { name: 'บริษัท ระยอง โอเอ แอนด์ เซอร์วิส จำกัด', phone: '038-860278-9' };
+export const COMPANY = { name: 'บริษัท ระยอง โอเอ แอนด์ เซอร์วิส จำกัด', phone: '038-860278-9', tel: 'tel:038860278' };
 
 export const Logo = ({ className }: { className?: string }) => (
   // eager: a lazy picture can be missing when the page is printed

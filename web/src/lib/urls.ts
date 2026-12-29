@@ -13,6 +13,9 @@ export const idFrom = (value: string | string[] | undefined) => (/^\d{1,9}$/.tes
 
 export const pageFrom = (value: string | string[] | undefined) => Math.max(1, idFrom(value));
 
+/** The address customers open, without a slash at the end. Empty when it is not set. */
+export const appUrl = () => process.env.APP_URL?.replace(/\/$/, '') ?? '';
+
 export const withParams = (path: string, params: Record<string, string | number | undefined>) => {
   const query = new URLSearchParams(
     Object.entries(params).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)]),

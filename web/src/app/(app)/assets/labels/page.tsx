@@ -6,7 +6,7 @@ import { IN_USE, machineName, searchAssets } from '@/lib/assets';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { num } from '@/lib/format';
-import { idFrom, param, type SearchParams } from '@/lib/urls';
+import { appUrl, idFrom, param, type SearchParams } from '@/lib/urls';
 import { COMPANY } from '@/ui/company';
 import { PrintButton } from '@/ui/form';
 import { Empty, PageHead, Search } from '@/ui/parts';
@@ -55,15 +55,14 @@ export default async function LabelsPage({ searchParams }: { searchParams: Searc
   }
 
   const assets = await db.asset.findMany({ where: { AND: [{ id: { in: ids } }, IN_USE] }, orderBy: { id: 'asc' } });
-  const appUrl = process.env.APP_URL?.replace(/\/$/, '');
-  const base = appUrl || `http://${(await headers()).get('host')}`;
+  const base = appUrl() || `http://${(await headers()).get('host')}`;
   return (
     <>
       <PageHead title={<span className="print:hidden">ฉลาก QR {num(assets.length)} เครื่อง</span>}>
         <Link className="btn" href="/assets/labels">เลือกเครื่องใหม่</Link>
         <PrintButton />
       </PageHead>
-      {appUrl?.startsWith('https://') ? null : (
+      {appUrl().startsWith('https://') ? null : (
         <p className="warn no-print mb-4">
           ลูกค้ายังสแกนฉลากนี้ไม่ได้ เพราะยังไม่ได้ตั้งที่อยู่เว็บที่เปิดจากอินเทอร์เน็ต (APP_URL) ฉลากตอนนี้ใช้ <b>{base}</b> ตั้งที่อยู่จริงก่อนพิมพ์
         </p>

@@ -1,9 +1,9 @@
 /** Thailand is UTC+7 all year. `Day` is a Thai calendar day, stored as UTC midnight. */
-const OFFSET = 7 * 3_600_000;
+export const THAI_OFFSET = 7 * 3_600_000;
 export const DAY = 86_400_000;
 
 /** The Thai calendar day of an instant, YYYY-MM-DD. */
-export const thaiDay = (at: Date = new Date()) => new Date(at.getTime() + OFFSET).toISOString().slice(0, 10);
+export const thaiDay = (at: Date = new Date()) => new Date(at.getTime() + THAI_OFFSET).toISOString().slice(0, 10);
 
 export const parseDay = (day: string) => new Date(`${day}T00:00:00.000Z`);
 export const today = () => parseDay(thaiDay());
@@ -12,8 +12,9 @@ export const addDays = (day: Date, days: number) => new Date(day.getTime() + day
 /** A stored day for <input type="date">. */
 export const dayValue = (day: Date | null | undefined) => day?.toISOString().slice(0, 10) ?? '';
 
-export const showDay = (day: Date | null | undefined, month: 'short' | 'long' = 'short') =>
-  day ? day.toLocaleDateString('th-TH', { timeZone: 'UTC', day: 'numeric', month, year: 'numeric' }) : '';
+/** Takes an instant or a `Day`: UTC midnight is 7:00 the same day in Thailand. */
+export const showDay = (at: Date | null | undefined, month: 'short' | 'long' = 'short') =>
+  at ? at.toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month, year: 'numeric' }) : '';
 
 export const showTime = (at: Date | null | undefined) =>
   at
@@ -30,7 +31,14 @@ export interface Month {
   lastDay: Date;
 }
 
-export const thisMonth = () => thaiDay().slice(0, 7);
+export const monthOf = (at: Date) => thaiDay(at).slice(0, 7);
+export const thisMonth = () => monthOf(new Date());
+
+/** The month `by` months later, or earlier when negative. */
+export function shiftMonth(key: string, by: number) {
+  const [y, m] = key.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1 + by, 1)).toISOString().slice(0, 7);
+}
 
 /** null when the text is not a month. */
 export function parseMonth(raw: string | null | undefined): Month | null {

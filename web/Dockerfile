@@ -6,9 +6,8 @@ COPY package.json package-lock.json ./
 COPY prisma prisma
 RUN --mount=type=cache,target=/root/.npm npm ci
 
-# One-shot: brings the database up to date. Also holds the import and seed scripts.
+# One-shot: brings the database up to date. Also holds the seed script.
 FROM deps AS migrate
-COPY scripts scripts
 USER node
 CMD ["npx", "prisma", "migrate", "deploy"]
 
